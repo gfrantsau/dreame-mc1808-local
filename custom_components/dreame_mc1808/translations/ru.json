@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Dreame MC1808 (локально)",
+        "description": "Введите IP-адрес робота и его 32-символьный локальный токен MIoT.",
+        "data": {
+          "host": "IP-адрес",
+          "token": "Локальный токен"
+        }
+      },
+      "options": {
+        "title": "Dreame MC1808",
+        "description": "Настройте доступ к Xiaomi Cloud — он используется только для карты комнат. Управление роботом остаётся локальным.",
+        "data": {
+          "cloud_username": "Аккаунт Xiaomi",
+          "cloud_password": "Пароль аккаунта Xiaomi",
+          "cloud_server": "Регион Xiaomi Cloud",
+          "poll_interval": "Интервал опроса статуса (секунды)"
+        },
+        "data_description": {
+          "poll_interval": "Как часто статус робота (состояние, батарея, режимы) считывается по локальной сети. Меньше значение — быстрее обновление, но больше нагрузка на сеть и робота; 10 с — разумный баланс. Допустимо от 5 до 120 секунд."
+        }
+      },
+      "cloud_captcha": {
+        "title": "Капча Xiaomi Cloud",
+        "description": "Xiaomi хочет убедиться, что это вы. Введите символы с картинки (с учётом регистра).\n\n![Капча](data:{captcha_mime};base64,{captcha_image})",
+        "data": {
+          "captcha_code": "Код с картинки"
+        }
+      },
+      "cloud_two_factor": {
+        "title": "Подтверждение Xiaomi Cloud",
+        "description": "Xiaomi отправил код подтверждения на e-mail вашего аккаунта Xiaomi. Введите его ниже. {resent}",
+        "data": {
+          "two_factor_code": "Код подтверждения",
+          "resend_code": "Отправить новый код"
+        },
+        "data_description": {
+          "resend_code": "Отметьте галочку и нажмите «Отправить» (поле кода оставьте пустым) — Xiaomi вышлет письмо ещё раз."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Нужен повторный вход в Xiaomi Cloud",
+        "description": "Xiaomi Cloud больше не принимает сохранённую сессию для Dreame MC1808 ({host}), поэтому живая карта не обновляется. Войдите заново — Xiaomi может запросить капчу и код из письма.",
+        "data": {
+          "cloud_username": "Аккаунт Xiaomi",
+          "cloud_password": "Пароль аккаунта Xiaomi",
+          "cloud_server": "Регион Xiaomi Cloud"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Не удаётся подключиться к роботу.",
+      "wrong_model": "Устройство не является dreame.vacuum.mc1808.",
+      "invalid_token": "Токен должен состоять ровно из 32 шестнадцатеричных символов.",
+      "cloud_credentials_required": "Нужны логин и пароль Xiaomi Cloud.",
+      "cloud_login_error": "Не удалось войти в Xiaomi Cloud. Этап ошибки смотрите в логе интеграции.",
+      "invalid_auth": "Xiaomi Cloud отклонил аккаунт или пароль.",
+      "invalid_captcha": "Капча введена неверно. Показана новая картинка — введите её.",
+      "invalid_two_factor": "Код неверный или устарел. Введите последний полученный код или отметьте «Отправить новый код».",
+      "unsupported_verification": "Xiaomi требует способ подтверждения не по e-mail (например, SMS) — он не поддерживается. Один раз подтвердите вход в приложении Mi Home из той же сети и повторите.",
+      "email_ticket_failed": "Xiaomi отказался отправлять письмо с кодом. Подождите несколько минут и повторите."
+    },
+    "abort": {
+      "already_configured": "Этот пылесос уже настроен.",
+      "cloud_login_error": "Сессия входа в Xiaomi Cloud потеряна. Начните заново.",
+      "reauth_successful": "Вход в Xiaomi Cloud восстановлен."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Параметры Dreame MC1808",
+        "description": "Данные Xiaomi Cloud нужны только для карты комнат; управление роботом остаётся локальным. Пароль проверяется в Xiaomi только при смене аккаунта или пароля.",
+        "data": {
+          "poll_interval": "Интервал опроса статуса (секунды)",
+          "cloud_username": "Аккаунт Xiaomi",
+          "cloud_password": "Пароль аккаунта Xiaomi",
+          "cloud_server": "Регион Xiaomi Cloud"
+        },
+        "data_description": {
+          "poll_interval": "Как часто статус робота (состояние, батарея, режимы) считывается по локальной сети. Меньше значение — быстрее обновление, но больше нагрузка на сеть и робота; 10 с — разумный баланс. Допустимо от 5 до 120 секунд."
+        }
+      },
+      "cloud_captcha": {
+        "title": "Капча Xiaomi Cloud",
+        "description": "Xiaomi хочет убедиться, что это вы. Введите символы с картинки (с учётом регистра).\n\n![Капча](data:{captcha_mime};base64,{captcha_image})",
+        "data": {
+          "captcha_code": "Код с картинки"
+        }
+      },
+      "cloud_two_factor": {
+        "title": "Подтверждение Xiaomi Cloud",
+        "description": "Xiaomi отправил код подтверждения на e-mail вашего аккаунта Xiaomi. Введите его ниже. {resent}",
+        "data": {
+          "two_factor_code": "Код подтверждения",
+          "resend_code": "Отправить новый код"
+        },
+        "data_description": {
+          "resend_code": "Отметьте галочку и нажмите «Отправить» (поле кода оставьте пустым) — Xiaomi вышлет письмо ещё раз."
+        }
+      }
+    },
+    "abort": {
+      "cloud_login_error": "Сессия входа в Xiaomi Cloud потеряна. Начните заново."
+    },
+    "error": {
+      "cannot_connect": "Не удаётся подключиться к роботу.",
+      "cloud_credentials_required": "Нужны логин и пароль Xiaomi Cloud.",
+      "cloud_login_error": "Не удалось войти в Xiaomi Cloud. Этап ошибки смотрите в логе интеграции.",
+      "invalid_auth": "Xiaomi Cloud отклонил аккаунт или пароль.",
+      "invalid_captcha": "Капча введена неверно. Показана новая картинка — введите её.",
+      "invalid_two_factor": "Код неверный или устарел. Введите последний полученный код или отметьте «Отправить новый код».",
+      "unsupported_verification": "Xiaomi требует способ подтверждения не по e-mail (например, SMS) — он не поддерживается. Один раз подтвердите вход в приложении Mi Home из той же сети и повторите.",
+      "email_ticket_failed": "Xiaomi отказался отправлять письмо с кодом. Подождите несколько минут и повторите."
+    }
+  }
+}

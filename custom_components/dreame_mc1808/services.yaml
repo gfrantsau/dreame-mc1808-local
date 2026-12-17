@@ -1,0 +1,156 @@
+remote_control_start:
+  name: Start remote control
+  description: Start MC1808 remote control using the device's raw angle and speed strings.
+  fields:
+    angle:
+      name: Angle
+      required: true
+      selector:
+        text:
+    speed:
+      name: Speed
+      required: true
+      selector:
+        text:
+
+remote_control_move:
+  name: Remote control move
+  description: Move the robot. Velocity -300..300, rotation -120..120.
+  fields:
+    velocity:
+      name: Velocity
+      required: true
+      example: 200
+      selector:
+        number:
+          min: -300
+          max: 300
+          step: 10
+          mode: slider
+    rotation:
+      name: Rotation
+      required: true
+      example: 0
+      selector:
+        number:
+          min: -120
+          max: 120
+          step: 10
+          mode: slider
+
+remote_control_stop:
+  name: Stop remote control
+remote_control_exit:
+  name: Exit remote control
+
+set_dnd:
+  name: Set Do Not Disturb
+  fields:
+    enabled:
+      required: true
+      selector:
+        boolean:
+    start_time:
+      selector:
+        time:
+    stop_time:
+      selector:
+        time:
+
+clean_rooms:
+  name: Clean rooms
+  description: Start ordered room cleaning. Room IDs come from the robot's current map.
+  fields:
+    room_ids:
+      required: true
+      selector:
+        object:
+    repeats:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 5
+          step: 1
+          mode: slider
+    fan_speed:
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 3
+          step: 1
+          mode: box
+    water_level:
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 3
+          step: 1
+          mode: box
+
+clean_zone:
+  name: Clean zone
+  description: Start one rectangular zone using map coordinates.
+  fields:
+    x1:
+      required: true
+      selector:
+        number:
+          mode: box
+    y1:
+      required: true
+      selector:
+        number:
+          mode: box
+    x2:
+      required: true
+      selector:
+        number:
+          mode: box
+    y2:
+      required: true
+      selector:
+        number:
+          mode: box
+    repeats:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 5
+          step: 1
+          mode: box
+    fan_speed:
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 3
+          step: 1
+          mode: box
+    water_level:
+      default: 3
+      selector:
+        number:
+          min: 1
+          max: 3
+          step: 1
+          mode: box
+
+update_map:
+  name: Update map
+  fields:
+    data:
+      required: true
+      selector:
+        text:
+
+play_sound:
+  name: Play sound
+  description: Play the robot's configured voice prompt.
+
+set_voice:
+  name: Set voice package
+  description: Apply the voice package currently stored on the robot.

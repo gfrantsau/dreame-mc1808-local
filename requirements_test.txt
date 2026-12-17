@@ -1,0 +1,6 @@
+pytest>=8
+aiohttp>=3.9
+yarl>=1.9
+voluptuous>=0.14
+pycryptodome>=3.20
+PyYAML>=6

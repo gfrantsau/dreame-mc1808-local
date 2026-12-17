@@ -1,0 +1,67 @@
+import asyncio
+import importlib
+import sys
+import types
+
+import pytest
+
+from conftest import FakeHass, XiaomiSim, _mod, cloud_auth as ca
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+class _DUC:
+    def __init__(self, hass, logger=None, name=None, update_interval=None):
+        self.hass, self.logger, self.name, self.data = hass, logger, name, None
+
+    def __class_getitem__(cls, item):
+        return cls
+
+    def async_set_updated_data(self, data):
+        self.data = data
+
+
+@pytest.fixture
+def coordinator_module():
+    _mod("homeassistant.helpers.entity", DeviceInfo=dict)
+    _mod("homeassistant.helpers.event", async_track_time_interval=lambda hass, cb, interval: (lambda: None))
+    _mod("homeassistant.helpers.update_coordinator", DataUpdateCoordinator=_DUC, UpdateFailed=Exception)
+    sys.modules["homeassistant.config_entries"].ConfigEntry = object
+    sys.modules.pop("dreame_mc1808.coordinator", None)
+    return importlib.import_module("dreame_mc1808.coordinator")
+
+
+class Entry:
+    def __init__(self):
+        self.reauth_calls = 0
+
+    def async_start_reauth(self, hass):
+        self.reauth_calls += 1
+
+
+def build(coordinator_module, sim):
+    client = types.SimpleNamespace(host="1.2.3.4", cloud_device_id=lambda: "555")
+    entry = Entry()
+    coord = coordinator_module.Mc1808Coordinator(FakeHass(sim), client, 10, "u@x.y", "pw", "ru", entry)
+    return coord, entry
+
+
+def test_reauth_started_once_and_error_is_not_swallowed(coordinator_module):
+    sim = XiaomiSim("2fa")
+    coord, entry = build(coordinator_module, sim)
+    for _ in range(3):                                   # three polling cycles
+        with pytest.raises(ca.XiaomiCloudReauthRequired):
+            run(coord.async_refresh_map())
+    assert entry.reauth_calls == 1
+    assert "two_factor" in coord.direct_map.last_error
+    assert sim.count("sendEmailTicket") == 0             # polling never mails the user
+    assert sim.logins == 1                               # and never repeats the password login
+
+
+def test_periodic_refresh_swallows_but_still_triggers_reauth(coordinator_module):
+    sim = XiaomiSim("captcha")
+    coord, entry = build(coordinator_module, sim)
+    run(coord._async_periodic_map_refresh(None))
+    assert entry.reauth_calls == 1

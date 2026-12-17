@@ -1,0 +1,119 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Dreame MC1808 Local",
+        "description": "Enter the robot IP address and its 32-character local MIoT token.",
+        "data": {
+          "host": "IP address",
+          "token": "Local token"
+        }
+      },
+      "options": {
+        "title": "Dreame MC1808",
+        "description": "Configure Xiaomi Cloud access used only for the room map. Local robot control remains on LAN.",
+        "data": {
+          "cloud_username": "Xiaomi account",
+          "cloud_password": "Xiaomi account password",
+          "cloud_server": "Xiaomi Cloud region",
+          "poll_interval": "Status polling interval (seconds)"
+        },
+        "data_description": {
+          "poll_interval": "How often the robot status (state, battery, modes) is read over your local network. Lower values update faster but add network traffic and load on the robot; 10 s is a good balance. Allowed range: 5-120 seconds."
+        }
+      },
+      "cloud_captcha": {
+        "title": "Xiaomi Cloud captcha",
+        "description": "Xiaomi wants to make sure it is you. Enter the characters shown in the image (case-sensitive).\n\n![Captcha](data:{captcha_mime};base64,{captcha_image})",
+        "data": {
+          "captcha_code": "Captcha code"
+        }
+      },
+      "cloud_two_factor": {
+        "title": "Xiaomi Cloud verification",
+        "description": "Xiaomi sent a verification code to the e-mail address of your Xiaomi account. Enter it below. {resent}",
+        "data": {
+          "two_factor_code": "Verification code",
+          "resend_code": "Send a new code"
+        },
+        "data_description": {
+          "resend_code": "Tick this box and submit (leave the code empty) to have Xiaomi send another e-mail."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Xiaomi Cloud login required",
+        "description": "Xiaomi Cloud no longer accepts the saved session for the Dreame MC1808 ({host}), so the live map cannot be updated. Log in again - Xiaomi may ask for a captcha and an e-mail code.",
+        "data": {
+          "cloud_username": "Xiaomi account",
+          "cloud_password": "Xiaomi account password",
+          "cloud_server": "Xiaomi Cloud region"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Unable to connect to the robot.",
+      "wrong_model": "The device is not dreame.vacuum.mc1808.",
+      "invalid_token": "The token must be exactly 32 hexadecimal characters.",
+      "cloud_credentials_required": "Xiaomi Cloud username and password are required.",
+      "cloud_login_error": "Unable to authenticate with Xiaomi Cloud. Check the integration log for the failed login stage.",
+      "invalid_auth": "Xiaomi Cloud rejected the account or password.",
+      "invalid_captcha": "The captcha code is wrong. A new image is shown - enter it again.",
+      "invalid_two_factor": "The verification code is wrong or expired. Enter the latest code, or tick \"Send a new code\".",
+      "unsupported_verification": "Xiaomi asks for a verification method other than e-mail (for example SMS), which is not supported. Verify the login once in the Mi Home app on the same network, then try again.",
+      "email_ticket_failed": "Xiaomi refused to send the verification e-mail. Wait a few minutes and try again."
+    },
+    "abort": {
+      "already_configured": "This vacuum is already configured.",
+      "cloud_login_error": "The Xiaomi Cloud login session was lost. Start again.",
+      "reauth_successful": "Xiaomi Cloud login restored."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Dreame MC1808 options",
+        "description": "Xiaomi Cloud credentials are used only to retrieve the room map; all robot control remains local. The password is only checked against Xiaomi when the account or password changes.",
+        "data": {
+          "poll_interval": "Status polling interval (seconds)",
+          "cloud_username": "Xiaomi account",
+          "cloud_password": "Xiaomi account password",
+          "cloud_server": "Xiaomi Cloud region"
+        },
+        "data_description": {
+          "poll_interval": "How often the robot status (state, battery, modes) is read over your local network. Lower values update faster but add network traffic and load on the robot; 10 s is a good balance. Allowed range: 5-120 seconds."
+        }
+      },
+      "cloud_captcha": {
+        "title": "Xiaomi Cloud captcha",
+        "description": "Xiaomi wants to make sure it is you. Enter the characters shown in the image (case-sensitive).\n\n![Captcha](data:{captcha_mime};base64,{captcha_image})",
+        "data": {
+          "captcha_code": "Captcha code"
+        }
+      },
+      "cloud_two_factor": {
+        "title": "Xiaomi Cloud verification",
+        "description": "Xiaomi sent a verification code to the e-mail address of your Xiaomi account. Enter it below. {resent}",
+        "data": {
+          "two_factor_code": "Verification code",
+          "resend_code": "Send a new code"
+        },
+        "data_description": {
+          "resend_code": "Tick this box and submit (leave the code empty) to have Xiaomi send another e-mail."
+        }
+      }
+    },
+    "error": {
+      "cloud_credentials_required": "Xiaomi Cloud username and password are required.",
+      "cloud_login_error": "Unable to authenticate with Xiaomi Cloud. Check the integration log for the failed login stage.",
+      "invalid_auth": "Xiaomi Cloud rejected the account or password.",
+      "invalid_captcha": "The captcha code is wrong. A new image is shown - enter it again.",
+      "invalid_two_factor": "The verification code is wrong or expired. Enter the latest code, or tick \"Send a new code\".",
+      "unsupported_verification": "Xiaomi asks for a verification method other than e-mail (for example SMS), which is not supported. Verify the login once in the Mi Home app on the same network, then try again.",
+      "email_ticket_failed": "Xiaomi refused to send the verification e-mail. Wait a few minutes and try again.",
+      "cannot_connect": "Unable to connect to the robot."
+    },
+    "abort": {
+      "cloud_login_error": "The Xiaomi Cloud login session was lost. Start again."
+    }
+  }
+}
