@@ -1,9 +1,9 @@
 name: Build adapted Dreame Vacuum Map Card
 
 on:
-  push:
+  pull_request:
     branches:
-      - "prototype/dreame-vacuum-map-card-image"
+      - main
   workflow_dispatch:
 
 permissions:
