@@ -48,4 +48,4 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   from the one used at runtime.
 - API 401/403 caused unbounded re-login recursion; now at most one forced re-login with a 5-minute cool-down.
 
-[0.8.0]: https://github.com/YOUR_GITHUB_USER/dreame-mc1808-local/releases/tag/v0.8.0
+[0.8.0]: https://github.com/gfrantsau/dreame-mc1808-local/releases/tag/v0.8.0
