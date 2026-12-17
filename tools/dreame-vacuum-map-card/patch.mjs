@@ -88,19 +88,19 @@ edit('src/components/MapSelector/MapSelector.tsx', (s) => {
   s = mustReplace(
     s,
     /const attributes = entity\.attributes;\n\n  const maps = useMemo\(\(\) => \(attributes\.maps as MapInfo\[\] \| undefined\) \?\? \[\], \[attributes\.maps\]\);/,
-    "const attributes = entity.attributes;
+    `const attributes = entity.attributes;
   const mapEntityId = getMap();
   const mapEntity = mapEntityId ? hass.states[mapEntityId] : undefined;
   const mapEntityName = typeof mapEntity?.attributes?.map_name === 'string' ? mapEntity.attributes.map_name : undefined;
 
-  const maps = useMemo(() => (attributes.maps as MapInfo[] | undefined) ?? [], [attributes.maps]);",
+  const maps = useMemo(() => (attributes.maps as MapInfo[] | undefined) ?? [], [attributes.maps]);`,
     'MC1808 map name source'
   );
   s = mustReplace(
     s,
     /const selectedMapName = selectedMap\?\.custom_name \|\| selectedMap\?\.name \|\| t\('map_selector\.unknown'\);/,
-    "const selectedMapName = selectedMap?.custom_name || selectedMap?.name || mapEntityName || t('map_selector.unknown');
-  const hasMapSelection = maps.length > 0 && Boolean(selectEntityId);",
+    `const selectedMapName = selectedMap?.custom_name || selectedMap?.name || mapEntityName || t('map_selector.unknown');
+  const hasMapSelection = maps.length > 0 && Boolean(selectEntityId);`,
     'MC1808 selected map name'
   );
   s = mustReplace(
