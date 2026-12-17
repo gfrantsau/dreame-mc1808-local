@@ -1,6 +1,9 @@
 name: Build adapted Dreame Vacuum Map Card
 
 on:
+  push:
+    branches:
+      - "prototype/dreame-vacuum-map-card-image"
   pull_request:
     branches:
       - main
@@ -27,7 +30,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Apply MC1808 adapter
         run: node tools/dreame-vacuum-map-card/patch.mjs work/dreame-vacuum-map-card
