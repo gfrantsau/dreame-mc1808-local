@@ -63,3 +63,5 @@ jobs:
             work/artifact/dreame-vacuum-map-card-mc1808.js
             work/artifact/dreame-vacuum-map-card-mc1808.zip
             work/artifact/README.txt
+
+# Rebuild adapted card after patch updates
