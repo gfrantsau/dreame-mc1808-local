@@ -1,12 +1,12 @@
 {
   "domain": "dreame_mc1808",
   "name": "Dreame MC1808 Local",
-  "codeowners": ["@YOUR_GITHUB_USER"],
+  "codeowners": ["@gfrantsau"],
   "config_flow": true,
-  "documentation": "https://github.com/YOUR_GITHUB_USER/dreame-mc1808-local",
+  "documentation": "https://github.com/gfrantsau/dreame-mc1808-local",
   "integration_type": "device",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/YOUR_GITHUB_USER/dreame-mc1808-local/issues",
+  "issue_tracker": "https://github.com/gfrantsau/dreame-mc1808-local/issues",
   "requirements": [
     "python-miio==0.5.12",
     "pycryptodome>=3.20.0",
