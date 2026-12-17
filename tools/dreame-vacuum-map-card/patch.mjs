@@ -2,200 +2,152 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const root = path.resolve(process.argv[2] || '.');
-
-function file(name) {
-  return path.join(root, name);
-}
+const NL = '\n';
 
 function edit(name, transform) {
-  const target = file(name);
+  const target = path.join(root, name);
   const before = fs.readFileSync(target, 'utf8');
   const after = transform(before);
-  if (after === before) {
-    throw new Error(\`No change made to \${name}\`);
-  }
+  if (after === before) throw new Error('No change made to ' + name);
   fs.writeFileSync(target, after);
 }
 
-function replaceOnce(text, from, to, label) {
-  const index = text.indexOf(from);
-  if (index < 0) throw new Error(\`Pattern not found: \${label}\`);
-  return text.slice(0, index) + to + text.slice(index + from.length);
+function mustReplace(text, pattern, replacement, label) {
+  const after = text.replace(pattern, replacement);
+  if (after === text) throw new Error('Pattern not found: ' + label);
+  return after;
 }
 
 edit('src/utils/typeGuards.ts', (s) => {
-  s = replaceOnce(
+  s = mustReplace(
     s,
-    "const cameraEntitySchema = entityIdSchema.refine((id) => id.startsWith('camera.'), {\\n  message: 'Expected camera.* entity',\\n});",
+    /const cameraEntitySchema = entityIdSchema\.refine\(\(id\) => id\.startsWith\('camera\.'\), \{\s*message: 'Expected camera\.\* entity',\s*\}\);/,
     "const cameraEntitySchema = entityIdSchema.refine((id) => id.startsWith('camera.'), {\\n  message: 'Expected camera.* entity',\\n});\\nconst mapEntitySchema = entityIdSchema.refine((id) => id.startsWith('camera.') || id.startsWith('image.'), {\\n  message: 'Expected camera.* or image.* entity',\\n});",
-    'map schema'
+    'map entity schema'
   );
-  s = replaceOnce(s, "map_entity: cameraEntitySchema.optional(),", "map_entity: mapEntitySchema.optional(),", 'map config schema');
-  s += "\\nexport function isMapEntityId(entityId: unknown): entityId is string {\\n  return mapEntitySchema.safeParse(entityId).success;\\n}\\n";
-  return s;
+  s = mustReplace(s, /map_entity: cameraEntitySchema\.optional\(\),/, 'map_entity: mapEntitySchema.optional(),', 'map config schema');
+  return s + NL + "export function isMapEntityId(entityId: unknown): entityId is string {" + NL +
+    "  return mapEntitySchema.safeParse(entityId).success;" + NL + "}" + NL;
 });
 
 edit('src/main.tsx', (s) => {
-  s = replaceOnce(
+  s = mustReplace(
     s,
-    "{ name: 'map_entity', selector: { entity: { domain: 'camera' } } },",
+    /\{ name: 'map_entity', selector: \{ entity: \{ domain: 'camera' \} \} \},/,
     "{ name: 'map_entity', selector: { entity: { domain: ['camera', 'image'] } } },",
     'visual map selector'
   );
-  s = replaceOnce(
-    s,
-    "map_entity: 'Map camera (found automatically when empty)',",
-    "map_entity: 'Map entity (found automatically when empty)',",
-    'map label'
-  );
-  return s;
+  return mustReplace(s, /map_entity: 'Map camera \(found automatically when empty\)',/, "map_entity: 'Map entity (found automatically when empty)',", 'map label');
 });
 
 edit('src/utils/deviceEntities.ts', (s) => {
-  s = replaceOnce(
+  s = mustReplace(
     s,
-    "export interface DeviceEntityIndex {\\n  entities: Map<string, string>;\\n  rooms: Map<string, string>;\\n  extras: DiscoveredEntity[];\\n}",
+    /export interface DeviceEntityIndex \{\s*entities: Map<string, string>;\s*rooms: Map<string, string>;\s*extras: DiscoveredEntity\[\];\s*\}/,
     "export interface DeviceEntityIndex {\\n  entities: Map<string, string>;\\n  rooms: Map<string, string>;\\n  extras: DiscoveredEntity[];\\n  mapEntityId?: string;\\n}",
-    'device entity map field'
+    'device entity index'
   );
-  s = replaceOnce(
+  s = mustReplace(
     s,
-    "  const entities = new Map<string, string>();\\n  const rooms = new Map<string, string>();\\n  const extras: DiscoveredEntity[] = [];",
-    "  const entities = new Map<string, string>();\\n  const rooms = new Map<string, string>();\\n  const extras: DiscoveredEntity[] = [];\\n\\n  const mapCandidates = entries\\n    .filter((entry) => {\\n      if (entry.device_id !== deviceId || entry.disabled_by) return false;\\n      const domain = entry.entity_id.split('.')[0];\\n      return domain === 'image' || domain === 'camera';\\n    })\\n    .map((entry) => {\\n      const domain = entry.entity_id.split('.')[0];\\n      const mapName = /map/i.test(entry.entity_id);\\n      return { entry, score: (domain === 'image' ? 100 : 0) + (mapName ? 10 : 0) };\\n    })\\n    .sort((a, b) => b.score - a.score);\\n  const mapEntityId = mapCandidates[0]?.entry.entity_id;",
-    'map discovery'
+    /const entities = new Map<string, string>\(\);\s*const rooms = new Map<string, string>\(\);\s*const extras: DiscoveredEntity\[\] = \[\];/,
+    "const entities = new Map<string, string>();\\n  const rooms = new Map<string, string>();\\n  const extras: DiscoveredEntity[] = [];\\n\\n  const mapEntityId = entries\\n    .filter((entry) => {\\n      if (entry.device_id !== deviceId || entry.disabled_by) return false;\\n      const domain = entry.entity_id.split('.')[0];\\n      return domain === 'image' || domain === 'camera';\\n    })\\n    .map((entry) => {\\n      const domain = entry.entity_id.split('.')[0];\\n      const idText = entry.entity_id.toLowerCase();\\n      const nameText = (entry.translation_key || '').toLowerCase();\\n      const isMap = idText.includes('map') || nameText.includes('map');\\n      const domainScore = domain === 'image' ? 100 : 0;\\n      return { id: entry.entity_id, score: domainScore + (isMap ? 20 : 0) };\\n    })\\n    .sort((a, b) => b.score - a.score)[0]?.id;",
+    'map entity discovery'
   );
-  s = replaceOnce(
-    s,
-    "  return { entities, rooms, extras };",
-    "  return { entities, rooms, extras, mapEntityId };",
-    'device entity return'
-  );
-  return s;
+  return mustReplace(s, /return \{ entities, rooms, extras \};/, 'return { entities, rooms, extras, mapEntityId };', 'device entity return');
 });
 
 edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
-  s = replaceOnce(
+  s = mustReplace(
     s,
-    "export interface DeviceEntities {\\n  status: 'loading' | 'ready' | 'error';\\n  get: (domain: string, translationKey: string) => string | undefined;\\n  getRoom: (segmentId: number, domain: string, translationKey: string) => string | undefined;\\n  extras: DeviceEntityExtra[];\\n}",
-    "export interface DeviceEntities {\\n  status: 'loading' | 'ready' | 'error';\\n  get: (domain: string, translationKey: string) => string | undefined;\\n  getMap: () => string | undefined;\\n  getRoom: (segmentId: number, domain: string, translationKey: string) => string | undefined;\\n  extras: DeviceEntityExtra[];\\n}",
-    'device entity API'
+    /export interface DeviceEntities \{\s*status: 'loading' \| 'ready' \| 'error';\s*get: \(domain: string, translationKey: string\) => string \| undefined;\s*getRoom:/,
+    "export interface DeviceEntities {\\n  status: 'loading' | 'ready' | 'error';\\n  get: (domain: string, translationKey: string) => string | undefined;\\n  getMap: () => string | undefined;\\n  getRoom:",
+    'device entities API'
   );
-  s = replaceOnce(
+  return mustReplace(
     s,
-    "  const [index, setIndex] = useState<DeviceEntityIndex>(EMPTY_INDEX);",
-    "  const [index, setIndex] = useState<DeviceEntityIndex>(EMPTY_INDEX);",
-    'index declaration'
+    /return \{\s*status,\s*get: \(domain, translationKey\) =>\s*ready \? index\.entities\.get\(entityLookupKey\(domain, translationKey\)\) : undefined,\s*getRoom:/,
+    "return {\\n      status,\\n      get: (domain, translationKey) =>\\n        ready ? index.entities.get(entityLookupKey(domain, translationKey)) : undefined,\\n      getMap: () => (ready ? index.mapEntityId : undefined),\\n      getRoom:",
+    'getMap implementation'
   );
-  s = replaceOnce(
-    s,
-    "      return {\\n        status,\\n        get: (domain, translationKey) =>\\n          ready ? index.entities.get(entityLookupKey(domain, translationKey)) : undefined,\\n        getRoom:",
-    "      return {\\n        status,\\n        get: (domain, translationKey) =>\\n          ready ? index.entities.get(entityLookupKey(domain, translationKey)) : undefined,\\n        getMap: () => (ready ? index.mapEntityId : undefined),\\n        getRoom:",
-    'device entity return API'
-  );
-  return s;
 });
 
-edit('src/components/DreameVacuumCard/DreameVacuumCard.tsx', (s) => {
-  s = replaceOnce(
-    s,
-    "  const mapEntityId = resolveMapEntityId(config.map_entity, deviceEntities.get('camera', 'map'));",
-    "  const mapEntityId = resolveMapEntityId(config.map_entity, deviceEntities.getMap());",
-    'map entity resolution'
-  );
-  return s;
-});
+edit('src/components/DreameVacuumCard/DreameVacuumCard.tsx', (s) =>
+  mustReplace(s, /deviceEntities\.get\('camera', 'map'\)/, 'deviceEntities.getMap()', 'card map lookup')
+);
 
 edit('src/components/CleaningModeModal/CustomizeMode.tsx', (s) => {
-  s = replaceOnce(
-    s,
-    "  const mapEntityId = resolveMapEntityId(config.map_entity, get('camera', 'map'));",
-    "  const mapEntityId = resolveMapEntityId(config.map_entity, useDeviceEntities().getMap());",
-    'customize map entity resolution'
-  );
-  return s;
+  s = mustReplace(s, /const \{ get \} = useDeviceEntities\(\);/, 'const { get, getMap } = useDeviceEntities();', 'customize device entities');
+  return mustReplace(s, /get\('camera', 'map'\)/, 'getMap()', 'customize map lookup');
 });
 
 edit('src/utils/entityHelpers.ts', (s) => {
   s = s.replaceAll('cameraEntityId', 'mapEntityId').replaceAll('cameraEntity', 'mapEntity');
-  s = replaceOnce(
+  s = mustReplace(
     s,
-    "  const roomsData = mapEntity?.attributes?.rooms as Record<string, { room_id: number; name: string }> | undefined;\\n  const roomNameById = new Map<number, string>();\\n\\n  if (roomsData) {\\n    Object.values(roomsData).forEach((room) => {\\n      roomNameById.set(room.room_id, resolveRoomName(room.room_id, room.name, roomNames));\\n    });\\n  }",
-    "  const roomsData = mapEntity?.attributes?.rooms as\\n    | Array<{ room_id?: number; id?: number | string; name?: string }>\\n    | Record<string, { room_id?: number; id?: number | string; name?: string }>\\n    | undefined;\\n  const roomNameById = new Map<number, string>();\\n\\n  if (Array.isArray(roomsData)) {\\n    roomsData.forEach((room, index) => {\\n      const roomId = Number(room.room_id ?? room.id ?? index);\\n      if (!Number.isFinite(roomId)) return;\\n      const name = typeof room.name === 'string' && room.name ? room.name : \`Room \${roomId}\`;\\n      roomNameById.set(roomId, resolveRoomName(roomId, name, roomNames));\\n    });\\n  } else if (roomsData) {\\n    Object.values(roomsData).forEach((room, index) => {\\n      const roomId = Number(room.room_id ?? room.id ?? index);\\n      if (!Number.isFinite(roomId)) return;\\n      const name = typeof room.name === 'string' && room.name ? room.name : \`Room \${roomId}\`;\\n      roomNameById.set(roomId, resolveRoomName(roomId, name, roomNames));\\n    });\\n  }",
+    /const roomsData = mapEntity\?\.attributes\?\.rooms as[\s\S]*?if \(roomsData\) \{[\s\S]*?\n  \}/,
+    "const roomsData = mapEntity?.attributes?.rooms as\\n    | Array<{ room_id?: number; id?: number | string; name?: string }>\\n    | Record<string, { room_id?: number; id?: number | string; name?: string }>\\n    | undefined;\\n  const roomNameById = new Map<number, string>();\\n\\n  const addRoomName = (room: { room_id?: number; id?: number | string; name?: string }, fallbackId: number) => {\\n    const roomId = Number(room.room_id ?? room.id ?? fallbackId);\\n    if (!Number.isFinite(roomId)) return;\\n    const name = typeof room.name === 'string' && room.name ? room.name : 'Room ' + roomId;\\n    roomNameById.set(roomId, resolveRoomName(roomId, name, roomNames));\\n  };\\n\\n  if (Array.isArray(roomsData)) {\\n    roomsData.forEach((room, index) => addRoomName(room, index));\\n  } else if (roomsData) {\\n    Object.values(roomsData).forEach((room, index) => addRoomName(room, index));\\n  }",
     'active rooms parser'
   );
   return s;
 });
 
 edit('src/utils/roomParser.ts', (s) => {
-  s = replaceOnce(
+  s = s.replace('interface CameraRoomData {', 'interface MapRoomData {');
+  s = s.replace('CameraRoomData', 'MapRoomData');
+  return mustReplace(
     s,
-    "interface CameraRoomData {",
-    "interface MapRoomData {",
-    'room data interface'
+    /export function parseRooms\(roomsValue: unknown, roomNames\?: Record<string, string>\): Room\[\] \{[\s\S]*?\n\}\n\nexport function parseRoomsFromCamera/,
+    "export function parseRooms(roomsValue: unknown, roomNames?: Record<string, string>): Room[] {\\n  if (typeof roomsValue !== 'object' || roomsValue === null) return [];\\n\\n  const entries: Array<[string, MapRoomData]> = Array.isArray(roomsValue)\\n    ? roomsValue.map((room, index) => [String(index), room as MapRoomData])\\n    : Object.entries(roomsValue as Record<string, MapRoomData>);\\n\\n  return entries.flatMap(([key, room]) => {\\n    const roomId = Number(room.room_id ?? room.id ?? key);\\n    if (!Number.isFinite(roomId)) return [];\\n    const roomName = typeof room.name === 'string' && room.name ? room.name : 'Room ' + roomId;\\n    return [{\\n      id: roomId,\\n      name: resolveRoomName(roomId, roomName, roomNames),\\n      icon: room.icon,\\n      visibility: room.visibility,\\n      rings: parseRoomRings(room),\\n      x0: room.x0,\\n      y0: room.y0,\\n      x1: room.x1,\\n      y1: room.y1,\\n      x: room.x,\\n      y: room.y,\\n    }];\\n  });\\n}\\n\\nexport function parseRoomsFromCamera",
+    'room parser array support'
   );
-  s = replaceOnce(
-    s,
-    "function parseRoomRings(room: CameraRoomData): RoomPoint[][] | undefined {",
-    "function parseRoomRings(room: MapRoomData): RoomPoint[][] | undefined {",
-    'room rings type'
-  );
-  s = replaceOnce(
-    s,
-    "  const roomsData = roomsValue as Record<string, CameraRoomData>;\\n  return Object.values(roomsData).map((room) => ({\\n    id: room.room_id,\\n    name: resolveRoomName(room.room_id, room.name, roomNames),",
-    "  const entries: Array<[string, MapRoomData]> = Array.isArray(roomsValue)\\n    ? roomsValue.map((room, index) => [String(index), room as MapRoomData])\\n    : Object.entries(roomsValue as Record<string, MapRoomData>);\\n\\n  return entries.map(([key, room]) => {\\n    const roomId = Number(room.room_id ?? room.id ?? key);\\n    const roomName = typeof room.name === 'string' && room.name ? room.name : \`Room \${roomId}\`;\\n    return {\\n    id: roomId,\\n    name: resolveRoomName(roomId, roomName, roomNames),",
-    'rooms array support'
-  );
-  s = replaceOnce(
-    s,
-    "    y: room.y,\\n  }));\\n}",
-    "    y: room.y,\\n    };\\n  });\\n}",
-    'rooms map closure'
-  );
-  return s;
 });
 
-edit('src/components/VacuumMap/VacuumMap.tsx', (s) => {
-  s = replaceOnce(
+edit('src/components/VacuumMap/VacuumMap.tsx', (s) =>
+  mustReplace(
     s,
-    "  const chargerPosition = mapEntity?.attributes?.charger_position as VacuumPosition | undefined;",
-    "  const chargerPosition = (mapEntity?.attributes?.charger_position ?? mapEntity?.attributes?.charger) as\\n    | VacuumPosition\\n    | undefined;",
+    /const chargerPosition = mapEntity\?\.attributes\?\.charger_position as VacuumPosition \| undefined;/,
+    "const chargerPosition = (mapEntity?.attributes?.charger_position ?? mapEntity?.attributes?.charger) as VacuumPosition | undefined;",
     'charger fallback'
-  );
-  return s;
-});
+  )
+);
 
 edit('src/hooks/useVacuumServices.ts', (s) => {
-  s = replaceOnce(
+  s = mustReplace(
     s,
-    "  const { t } = useTranslation();",
-    "  const { t } = useTranslation();\\n  const vacuumEntity = hass.states[entityId];\\n  const isMc1808 = vacuumEntity?.attributes?.model === 'dreame.vacuum.mc1808' || entityId.includes('dreame_mc1808');\\n\\n  const mc1808FanSpeed = () => {\\n    const value = vacuumEntity?.attributes?.fan_speed;\\n    if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 3) return value;\\n    const key = String(value ?? '').toLowerCase();\\n    return ({ silent: 0, standard: 1, strong: 2, turbo: 3 } as Record<string, number>)[key] ?? 1;\\n  };\\n\\n  const mc1808WaterLevel = () => {\\n    const value = Number(vacuumEntity?.attributes?.water_level);\\n    return Number.isInteger(value) && value >= 1 && value <= 3 ? value : 3;\\n  };",
-    'MC1808 service helpers'
+    /const \{ t \} = useTranslation\(\);/,
+    "const { t } = useTranslation();\\n  const vacuumEntity = hass.states[entityId];\\n  const isMc1808 = vacuumEntity?.attributes?.model === 'dreame.vacuum.mc1808' || entityId.includes('dreame_mc1808');\\n\\n  const mc1808FanSpeed = () => {\\n    const value = vacuumEntity?.attributes?.fan_speed;\\n    if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 3) return value;\\n    const key = String(value ?? '').toLowerCase();\\n    return ({ silent: 0, standard: 1, strong: 2, turbo: 3 } as Record<string, number>)[key] ?? 1;\\n  };\\n\\n  const mc1808WaterLevel = () => {\\n    const value = Number(vacuumEntity?.attributes?.water_level);\\n    return Number.isInteger(value) && value >= 1 && value <= 3 ? value : 3;\\n  };",
+    'MC1808 helpers'
   );
 
-  s = replaceOnce(
+  s = mustReplace(
     s,
-    "      const success = await safeCallService(\\n        hass,\\n        'dreame_vacuum',\\n        'vacuum_clean_segment',\\n        {\\n          entity_id: entityId,\\n          segments,\\n          repeats,\\n        },\\n        onError,\\n        t('errors.service_call_failed')\\n      );",
-    "      const success = await safeCallService(\\n        hass,\\n        isMc1808 ? 'vacuum' : 'dreame_vacuum',\\n        isMc1808 ? 'clean_rooms' : 'vacuum_clean_segment',\\n        isMc1808\\n          ? {\\n              entity_id: entityId,\\n              room_ids: segments,\\n              repeats,\\n              fan_speed: mc1808FanSpeed(),\\n              water_level: mc1808WaterLevel(),\\n            }\\n          : {\\n              entity_id: entityId,\\n              segments,\\n              repeats,\\n            },\\n        onError,\\n        t('errors.service_call_failed')\\n      );",
+    /const success = await safeCallService\(\s*hass,\s*'dreame_vacuum',\s*'vacuum_clean_segment',\s*\{\s*entity_id: entityId,\s*segments,\s*repeats,\s*\},/,
+    "const success = await safeCallService(\\n        hass,\\n        isMc1808 ? 'vacuum' : 'dreame_vacuum',\\n        isMc1808 ? 'clean_rooms' : 'vacuum_clean_segment',\\n        isMc1808\\n          ? {\\n              entity_id: entityId,\\n              room_ids: segments,\\n              repeats,\\n              fan_speed: mc1808FanSpeed(),\\n              water_level: mc1808WaterLevel(),\\n            }\\n          : { entity_id: entityId, segments, repeats },",
     'MC1808 room service'
   );
 
-  s = replaceOnce(
+  s = mustReplace(
     s,
-    "        'dreame_vacuum',\\n        'vacuum_clean_zone',\\n        {\\n          entity_id: entityId,\\n          zone: conversion.zones,\\n          repeats,\\n        },",
-    "        isMc1808 ? 'vacuum' : 'dreame_vacuum',\\n        isMc1808 ? 'clean_zone' : 'vacuum_clean_zone',\\n        isMc1808\\n          ? {\\n              entity_id: entityId,\\n              x1: conversion.zones[0][0],\\n              y1: conversion.zones[0][1],\\n              x2: conversion.zones[0][2],\\n              y2: conversion.zones[0][3],\\n              repeats,\\n              fan_speed: mc1808FanSpeed(),\\n              water_level: mc1808WaterLevel(),\\n            }\\n          : {\\n              entity_id: entityId,\\n              zone: conversion.zones,\\n              repeats,\\n            },",
+    /'dreame_vacuum',\s*'vacuum_clean_zone',\s*\{\s*entity_id: entityId,\s*zone: conversion\.zones,\s*repeats,\s*\},/,
+    "isMc1808 ? 'vacuum' : 'dreame_vacuum',\\n        isMc1808 ? 'clean_zone' : 'vacuum_clean_zone',\\n        isMc1808\\n          ? {\\n              entity_id: entityId,\\n              x1: conversion.zones[0][0],\\n              y1: conversion.zones[0][1],\\n              x2: conversion.zones[0][2],\\n              y2: conversion.zones[0][3],\\n              repeats,\\n              fan_speed: mc1808FanSpeed(),\\n              water_level: mc1808WaterLevel(),\\n            }\\n          : { entity_id: entityId, zone: conversion.zones, repeats },",
     'MC1808 zone service'
   );
 
-  s = replaceOnce(
+  s = mustReplace(
     s,
-    "        'dreame_vacuum',\\n        'vacuum_clean_spot',\\n        {\\n          entity_id: entityId,\\n          points: conversion.points,\\n          repeats,\\n        },",
-    "        isMc1808 ? 'vacuum' : 'dreame_vacuum',\\n        isMc1808 ? 'clean_zone' : 'vacuum_clean_spot',\\n        isMc1808\\n          ? {\\n              entity_id: entityId,\\n              x1: Math.round(conversion.points[0][0] - 500),\\n              y1: Math.round(conversion.points[0][1] - 500),\\n              x2: Math.round(conversion.points[0][0] + 500),\\n              y2: Math.round(conversion.points[0][1] + 500),\\n              repeats,\\n              fan_speed: mc1808FanSpeed(),\\n              water_level: mc1808WaterLevel(),\\n            }\\n          : {\\n              entity_id: entityId,\\n              points: conversion.points,\\n              repeats,\\n            },",
-    'MC1808 spot compatibility'
+    /const conversion = buildCleanZonePayload\(zones, mapTransform, imageWidth, imageHeight\);/,
+    "const conversion = buildCleanZonePayload(zones, mapTransform, imageWidth, imageHeight);\\n      if (isMc1808 && conversion.ok && conversion.zones.length !== 1) {\\n        onError?.(t('errors.service_call_failed'));\\n        return;\\n      }",
+    'single MC1808 zone guard'
+  );
+
+  s = mustReplace(
+    s,
+    /if \(spots\.length === 0\) \{\s*onError\?\.\(t\('toast\.select_spot_first'\)\);\s*return false;\s*\}/,
+    "if (spots.length === 0) {\\n        onError?.(t('toast.select_spot_first'));\\n        return false;\\n      }\\n      if (isMc1808) {\\n        onError?.(t('errors.service_call_failed'));\\n        return false;\\n      }",
+    'MC1808 spot guard'
   );
 
   return s;
 });
 
-edit('src/components/CleaningModeModal/CustomizeMode.tsx', (s) => s);
-
-console.log('Patched Dreame Vacuum Map Card for Home Assistant image.* map entities and Dreame MC1808 services.');
+console.log('MC1808 image-map adapter patch applied.');
