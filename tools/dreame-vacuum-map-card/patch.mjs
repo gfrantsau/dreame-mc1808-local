@@ -33,11 +33,18 @@ edit('src/utils/typeGuards.ts', (s) => {
 edit('src/main.tsx', (s) => {
   s = mustReplace(
     s,
+    /const CARD_TAG = 'dreame-vacuum-map-card';/,
+    "const CARD_TAG = 'dreame-vacuum-map-card-mc1808';",
+    'MC1808 unique card type'
+  );
+  s = mustReplace(
+    s,
     /\{ name: 'map_entity', selector: \{ entity: \{ domain: 'camera' \} \} \},/,
     "{ name: 'map_entity', selector: { entity: { domain: ['camera', 'image'] } } },",
     'visual map selector'
   );
-  return mustReplace(s, /map_entity: 'Map camera \(found automatically when empty\)',/, "map_entity: 'Map entity (found automatically when empty)',", 'map label');
+  s = mustReplace(s, /map_entity: 'Map camera \(found automatically when empty\)',/, "map_entity: 'Map entity (found automatically when empty)',", 'map label');
+  return mustReplace(s, /name: 'Dreame Vacuum Map Card',/, "name: 'Dreame Vacuum Map Card (MC1808)',", 'unique card picker name');
 });
 
 edit('src/utils/deviceEntities.ts', (s) => {
