@@ -76,7 +76,7 @@ edit('src/components/DreameVacuumCard/DreameVacuumCard.tsx', (s) =>
 );
 
 edit('src/components/CleaningModeModal/CustomizeMode.tsx', (s) => {
-  s = mustReplace(s, /const \{ get \} = useDeviceEntities\(\);/, 'const { get, getMap } = useDeviceEntities();', 'customize device entities');
+  s = mustReplace(s, /const \{ get \} = useDeviceEntities\(\);/, 'const { getMap } = useDeviceEntities();', 'customize device entities');
   return mustReplace(s, /get\('camera', 'map'\)/, 'getMap()', 'customize map lookup');
 });
 
