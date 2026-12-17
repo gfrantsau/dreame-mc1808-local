@@ -7,6 +7,7 @@ import logging
 from homeassistant.components.button import ButtonEntity
 from homeassistant.util import dt as dt_util
 
+from .cleaning_controls import Mc1808CleanRoomsButton, Mc1808CleanZoneButton
 from .const import (
     AUDIO_AIID_PLAY_SOUND, AUDIO_AIID_SET_VOICE, BATTERY_AIID_HOME, BRUSH_RESET_AIID,
     DOMAIN, FILTER_RESET_AIID, IDENTIFY_AIID, SIID_AUDIO, SIID_BATTERY, SIID_FILTER,
@@ -118,6 +119,7 @@ async def async_setup_entry(hass, entry, async_add_entities) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([
         LocateButton(coordinator), ReturnHomeButton(coordinator), StopButton(coordinator),
+        Mc1808CleanRoomsButton(coordinator), Mc1808CleanZoneButton(coordinator),
         ResetMainBrushButton(coordinator), ResetFilterButton(coordinator), ResetSideBrushButton(coordinator),
         PlaySoundButton(coordinator), SetVoiceButton(coordinator), RequestMapButton(coordinator),
     ])

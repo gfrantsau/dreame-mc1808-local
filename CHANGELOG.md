@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.0]
+### Added
+- Added dedicated **Controls** for room cleaning: Room IDs, Room repeats and Clean rooms.
+- Added dedicated **Controls** for rectangular zone cleaning: Zone coordinates, Zone repeats and Clean zone.
+- Added persistent UI input restoration for room/zone parameters after Home Assistant restarts.
+- Added diagnostic map entities for source, errors, last update and room count.
+
+### Changed
+- Clarified the entity layout into **Controls**, **Sensors**, **Configuration** and **Diagnostic**.
+- Corrected documentation: `clean_rooms` / `clean_zone` are vacuum entity services (`vacuum.clean_rooms` / `vacuum.clean_zone`), not `dreame_mc1808.*` domain services.
+
+
 ## [0.8.0]
 ### Changed
 - **Polling interval** is now a number box with a unit (seconds) and an explanation, instead of an unlabeled slider.
@@ -48,4 +60,5 @@ All notable changes to this project are documented here. Format: [Keep a Changel
   from the one used at runtime.
 - API 401/403 caused unbounded re-login recursion; now at most one forced re-login with a 5-minute cool-down.
 
+[0.9.0]: https://github.com/gfrantsau/dreame-mc1808-local/releases/tag/v0.9.0
 [0.8.0]: https://github.com/gfrantsau/dreame-mc1808-local/releases/tag/v0.8.0

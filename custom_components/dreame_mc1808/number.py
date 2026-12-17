@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from homeassistant.components.number import NumberEntity, NumberMode
 
+from .cleaning_controls import Mc1808RoomRepeatsNumber, Mc1808ZoneRepeatsNumber
 from .const import DOMAIN, SIID_AUDIO
 from .coordinator import Mc1808Coordinator
 from .entity import Mc1808Entity
@@ -32,4 +33,8 @@ class Mc1808Volume(Mc1808Entity, NumberEntity):
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([Mc1808Volume(coordinator)])
+    async_add_entities([
+        Mc1808Volume(coordinator),
+        Mc1808RoomRepeatsNumber(coordinator),
+        Mc1808ZoneRepeatsNumber(coordinator),
+    ])

@@ -3,6 +3,7 @@ from __future__ import annotations
 from homeassistant.components.text import TextEntity, TextMode
 from homeassistant.helpers.entity import EntityCategory
 
+from .cleaning_controls import Mc1808RoomIdsText, Mc1808ZoneCoordinatesText
 from .const import DOMAIN, SIID_AUDIO, SIID_CLEAN
 from .coordinator import Mc1808Coordinator
 from .entity import Mc1808Entity
@@ -50,4 +51,9 @@ class Mc1808ScheduleText(Mc1808Entity, TextEntity):
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([Mc1808VoicePackageText(coordinator), Mc1808ScheduleText(coordinator)])
+    async_add_entities([
+        Mc1808VoicePackageText(coordinator),
+        Mc1808ScheduleText(coordinator),
+        Mc1808RoomIdsText(coordinator),
+        Mc1808ZoneCoordinatesText(coordinator),
+    ])

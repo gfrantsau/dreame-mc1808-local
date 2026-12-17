@@ -1,0 +1,51 @@
+"""Static checks for the user-facing entity layout."""
+import pathlib
+import re
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+COMP = ROOT / "custom_components" / "dreame_mc1808"
+
+
+def test_control_entities_are_exposed_on_the_existing_platforms():
+    button = (COMP / "button.py").read_text()
+    number = (COMP / "number.py").read_text()
+    text = (COMP / "text.py").read_text()
+
+    for name in ("Mc1808CleanRoomsButton", "Mc1808CleanZoneButton"):
+        assert name in button
+    for name in ("Mc1808RoomRepeatsNumber", "Mc1808ZoneRepeatsNumber"):
+        assert name in number
+    for name in ("Mc1808RoomIdsText", "Mc1808ZoneCoordinatesText"):
+        assert name in text
+
+
+def test_cleaning_controls_use_persistent_restore_state():
+    code = (COMP / "cleaning_controls.py").read_text()
+    assert "RestoreEntity" in code
+    assert "async_get_last_state" in code
+    assert "async_clean_rooms" in code
+    assert "async_clean_zone" in code
+
+
+def test_expected_entity_categories_are_present():
+    sensor = (COMP / "sensor.py").read_text()
+    text = (COMP / "text.py").read_text()
+    time = (COMP / "time.py").read_text()
+
+    assert sensor.count("EntityCategory.DIAGNOSTIC") >= 1
+    assert "EntityCategory.CONFIG" in text
+    assert "EntityCategory.CONFIG" in time
+
+
+def test_map_diagnostics_are_exposed():
+    sensor = (COMP / "sensor.py").read_text()
+    for key in ("map_source", "map_error", "map_last_update", "map_room_count"):
+        assert re.search(rf'SensorSpec\("{key}"', sensor)
+
+
+def test_documentation_uses_actual_entity_service_domain():
+    for name in ("README.md", "README.ru.md"):
+        content = (ROOT / name).read_text()
+        assert "vacuum.clean_rooms" in content
+        assert "vacuum.clean_zone" in content
+        assert "dreame_mc1808.clean_rooms" not in content

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
@@ -46,6 +47,10 @@ SENSORS = (
     SensorSpec("save_map_status", "Save map mode", category=EntityCategory.DIAGNOSTIC),
     SensorSpec("voice_package", "Voice package", category=EntityCategory.DIAGNOSTIC),
     SensorSpec("timezone", "Time zone", category=EntityCategory.DIAGNOSTIC),
+    SensorSpec("map_source", "Map source", category=EntityCategory.DIAGNOSTIC),
+    SensorSpec("map_error", "Map error", category=EntityCategory.DIAGNOSTIC),
+    SensorSpec("map_last_update", "Map last update", device_class=SensorDeviceClass.TIMESTAMP, category=EntityCategory.DIAGNOSTIC),
+    SensorSpec("map_room_count", "Map room count", category=EntityCategory.DIAGNOSTIC),
 )
 
 
@@ -83,6 +88,25 @@ class Mc1808Sensor(Mc1808Entity, SensorEntity):
             return code
         if key == "warn_code" and code is not None:
             return code
+        if key == "map_source":
+            snapshot = self.coordinator.direct_map.snapshot
+            return snapshot.source if snapshot else "unavailable"
+        if key == "map_error":
+            return self.coordinator.direct_map.last_error or "OK"
+        if key == "map_last_update":
+            snapshot = self.coordinator.direct_map.snapshot
+            if snapshot:
+                return snapshot.fetched_at
+            raw = self.coordinator.data.get("map_last_update")
+            if isinstance(raw, str):
+                try:
+                    return datetime.fromisoformat(raw)
+                except ValueError:
+                    return None
+            return None
+        if key == "map_room_count":
+            snapshot = self.coordinator.direct_map.snapshot
+            return len(snapshot.rooms) if snapshot else 0
         if key == "clean_area" and value in (None, ""):
             try:
                 if int(self.coordinator.data.get("status")) not in (1, 3, 4):

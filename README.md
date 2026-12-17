@@ -13,7 +13,7 @@ rendered locally. No other map integration is needed.
 ## Features
 
 - Start / pause / stop / return to base / locate, fan speed, water level, cleaning mode.
-- Whole-house, **room** and **rectangular zone** cleaning (`dreame_mc1808.clean_rooms`, `clean_zone`).
+- Whole-house, **room** and **rectangular zone** cleaning. Room and zone cleaning have dedicated controls in the device UI; the underlying entity services are `vacuum.clean_rooms` and `vacuum.clean_zone`.
 - Native `image` entity with the room map plus room list, charger and robot position as attributes.
   The last map is cached, so a Xiaomi outage does not blank the map.
 - Sensors for battery, cleaning statistics, consumables (brushes, filter), faults.
@@ -68,16 +68,31 @@ both, or neither.
 - Only **e-mail** verification is supported. If Xiaomi offers only SMS, confirm the login once in the Mi Home app
   on the same network and try again. QR-code login is not implemented.
 
-## Entities and services
+## Device UI and entities
 
-Entities: `vacuum`, sensors (battery, status, cleaning time/area/progress, totals, brush & filter life and remaining
-time, faults), `select` (water level, cleaning mode), `number` (volume), `switch` (do not disturb, save-map mode),
-`time` (DND start/stop), `text` (voice package, raw schedule), `button` (locate, return home, stop, play sound, set
-voice, reset main brush / side brush / filter, refresh map) and `image` (map).
+The device page is intentionally split into four Home Assistant groups:
 
-Services (`dreame_mc1808.*`): `clean_rooms`, `clean_zone`, `update_map`, `set_dnd`, `play_sound`, `set_voice`,
-`remote_control_start`, `remote_control_move`, `remote_control_stop`, `remote_control_exit`.
-Room IDs for `clean_rooms` are in the `rooms` attribute of the map entity.
+- **Controls** - vacuum control, cleaning mode, water level, volume, DND, save-map mode, locate/return/stop,
+  maintenance buttons, map refresh, plus room and zone cleaning.
+- **Sensors** - battery, charging/state information, cleaning progress and statistics, and consumable life.
+- **Configuration** - DND start/stop time, voice package and the raw cleaning schedule.
+- **Diagnostic** - fault/warning codes, task completion, timezone and map diagnostics.
+
+Room cleaning uses three Controls entities: **Room IDs**, **Room repeats** and **Clean rooms**. Enter IDs as `1,2,3`
+in the order the robot should clean them. The Room IDs entity exposes `available_room_ids` from the current map.
+
+Zone cleaning uses **Zone coordinates**, **Zone repeats** and **Clean zone**. Enter coordinates as `x1,y1,x2,y2`.
+The repeat values are restored by Home Assistant after a restart.
+
+The map remains a dedicated `image` entity and exposes the current rooms, room count, robot position, charger and map
+fetch status as attributes/diagnostics.
+
+### Services
+
+The advanced API is kept as entity services on the vacuum entity. In Developer Tools → Actions use `vacuum.clean_rooms`,
+`vacuum.clean_zone`, `vacuum.update_map`, `vacuum.set_dnd`, `vacuum.play_sound`, `vacuum.set_voice`,
+`vacuum.remote_control_start`, `vacuum.remote_control_move`, `vacuum.remote_control_stop` and `vacuum.remote_control_exit`.
+Room IDs for `vacuum.clean_rooms` are also available in the map entity's `rooms` attribute.
 
 ## Troubleshooting
 
