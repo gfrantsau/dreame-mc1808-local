@@ -99,8 +99,16 @@ edit('src/components/MapSelector/MapSelector.tsx', (s) => {
   s = mustReplace(
     s,
     /const selectedMapName = selectedMap\?\.custom_name \|\| selectedMap\?\.name \|\| t\('map_selector\.unknown'\);/,
-    `const selectedMapName = selectedMap?.custom_name || selectedMap?.name || mapEntityName || t('map_selector.unknown');
-  const hasMapSelection = maps.length > 0 && Boolean(selectEntityId);`,
+    `const selectedMapName = selectedMap?.custom_name || selectedMap?.name || mapEntityName || t('map_selector.unknown');`,
+    'MC1808 selected map name'
+  );
+  s = mustReplace(
+    s,
+    /const selectState = getEntityState\(hass, selectEntityId\);/,
+    "const selectState = getEntityState(hass, selectEntityId);
+  const hasMapSelection = maps.length > 0 && Boolean(selectEntityId);",
+    'MC1808 map selection availability'
+  );
     'MC1808 selected map name'
   );
   s = mustReplace(
