@@ -1,0 +1,62 @@
+name: Build adapted Dreame Vacuum Map Card
+
+on:
+  push:
+    branches:
+      - "prototype/dreame-vacuum-map-card-image"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout integration
+        uses: actions/checkout@v4
+
+      - name: Checkout upstream map card
+        uses: actions/checkout@v4
+        with:
+          repository: noambergauz/dreame-vacuum-map-card
+          ref: v1.6.2
+          path: work/dreame-vacuum-map-card
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Apply MC1808 adapter
+        run: node tools/dreame-vacuum-map-card/patch.mjs work/dreame-vacuum-map-card
+
+      - name: Install dependencies
+        working-directory: work/dreame-vacuum-map-card
+        run: npm ci
+
+      - name: Build
+        working-directory: work/dreame-vacuum-map-card
+        run: npm run build
+
+      - name: Package prototype
+        run: |
+          mkdir -p work/artifact
+          cp work/dreame-vacuum-map-card/dist/dreame-vacuum-map-card.js work/artifact/dreame-vacuum-map-card-mc1808.js
+          cat > work/artifact/README.txt <<'EOF'
+          Adapted from noambergauz/dreame-vacuum-map-card v1.6.2.
+          Adds image.* map entity support and MC1808 vacuum.clean_rooms / vacuum.clean_zone service mapping.
+          Experimental prototype for gfrantsau/dreame-mc1808-local.
+          EOF
+          cd work/artifact
+          zip -9 dreame-vacuum-map-card-mc1808.zip dreame-vacuum-map-card-mc1808.js README.txt
+
+      - name: Upload prototype
+        uses: actions/upload-artifact@v4
+        with:
+          name: dreame-vacuum-map-card-mc1808
+          path: |
+            work/artifact/dreame-vacuum-map-card-mc1808.js
+            work/artifact/dreame-vacuum-map-card-mc1808.zip
+            work/artifact/README.txt
