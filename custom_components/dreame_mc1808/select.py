@@ -13,7 +13,7 @@ class Mc1808WaterSelect(Mc1808Entity, SelectEntity):
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_water_level"
+        self._attr_unique_id = f"{coordinator.device_uid}_water_level"
 
     @property
     def current_option(self) -> str | None:
@@ -36,7 +36,7 @@ class Mc1808CleaningModeSelect(Mc1808Entity, SelectEntity):
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_cleaning_mode"
+        self._attr_unique_id = f"{coordinator.device_uid}_cleaning_mode"
 
     @property
     def current_option(self) -> str | None:

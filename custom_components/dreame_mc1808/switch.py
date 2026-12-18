@@ -12,7 +12,7 @@ class Mc1808DndSwitch(Mc1808Entity, SwitchEntity):
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_dnd"
+        self._attr_unique_id = f"{coordinator.device_uid}_dnd"
 
     @property
     def is_on(self) -> bool | None:
@@ -33,7 +33,7 @@ class Mc1808SaveMapSwitch(Mc1808Entity, SwitchEntity):
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_save_map_status"
+        self._attr_unique_id = f"{coordinator.device_uid}_save_map_status"
 
     @property
     def is_on(self) -> bool | None:

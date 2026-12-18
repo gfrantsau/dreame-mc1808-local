@@ -1,18 +1,19 @@
 from __future__ import annotations
 
-import asyncio
-from datetime import datetime
 import logging
+import time
 
 from homeassistant.components.button import ButtonEntity
+from homeassistant.core import callback
+from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .cleaning_controls import Mc1808CleanRoomsButton, Mc1808CleanZoneButton
 from .const import (
     AUDIO_AIID_PLAY_SOUND, AUDIO_AIID_SET_VOICE, BATTERY_AIID_HOME, BRUSH_RESET_AIID,
-    DOMAIN, FILTER_RESET_AIID, IDENTIFY_AIID, SIID_AUDIO, SIID_BATTERY, SIID_FILTER,
-    SIID_IDENTIFY, SIID_MAIN_BRUSH, SIID_SIDE_BRUSH, SIID_VACUUM,
-    SIDE_BRUSH_RESET_AIID, VACUUM_AIID_STOP,
+    CLEAN_AIID_STOP, DOMAIN, FILTER_RESET_AIID, IDENTIFY_AIID, SIID_AUDIO, SIID_BATTERY,
+    SIID_CLEAN, SIID_FILTER, SIID_IDENTIFY, SIID_MAIN_BRUSH, SIID_SIDE_BRUSH,
+    SIDE_BRUSH_RESET_AIID,
 )
 from .coordinator import Mc1808Coordinator
 from .entity import Mc1808Entity
@@ -24,7 +25,7 @@ _LOGGER = logging.getLogger(__name__)
 class BaseButton(Mc1808Entity, ButtonEntity):
     def __init__(self, coordinator: Mc1808Coordinator, key: str, name: str) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_{key}"
+        self._attr_unique_id = f"{coordinator.device_uid}_{key}"
         self._attr_name = name
 
     async def _action(self, siid: int, aiid: int, params=None, refresh: bool = True) -> None:
@@ -34,85 +35,123 @@ class BaseButton(Mc1808Entity, ButtonEntity):
 
 
 class LocateButton(BaseButton):
-    def __init__(self, coordinator): super().__init__(coordinator, "locate_button", "Locate")
-    async def async_press(self): await self._action(SIID_IDENTIFY, IDENTIFY_AIID, refresh=False)
+    def __init__(self, coordinator):
+        super().__init__(coordinator, "locate_button", "Locate")
+
+    async def async_press(self):
+        await self._action(SIID_IDENTIFY, IDENTIFY_AIID, refresh=False)
+
 
 class ReturnHomeButton(BaseButton):
-    def __init__(self, coordinator): super().__init__(coordinator, "return_home_button", "Return to base")
-    async def async_press(self): await self._action(SIID_BATTERY, BATTERY_AIID_HOME)
+    def __init__(self, coordinator):
+        super().__init__(coordinator, "return_home_button", "Return to base")
+
+    async def async_press(self):
+        await self._action(SIID_BATTERY, BATTERY_AIID_HOME)
+
 
 class ResetMainBrushButton(BaseButton):
-    def __init__(self, coordinator): super().__init__(coordinator, "reset_main_brush", "Reset main brush")
-    async def async_press(self): await self._action(SIID_MAIN_BRUSH, BRUSH_RESET_AIID)
+    def __init__(self, coordinator):
+        super().__init__(coordinator, "reset_main_brush", "Reset main brush")
+
+    async def async_press(self):
+        await self._action(SIID_MAIN_BRUSH, BRUSH_RESET_AIID)
+
 
 class ResetFilterButton(BaseButton):
-    def __init__(self, coordinator): super().__init__(coordinator, "reset_filter", "Reset filter")
-    async def async_press(self): await self._action(SIID_FILTER, FILTER_RESET_AIID)
+    def __init__(self, coordinator):
+        super().__init__(coordinator, "reset_filter", "Reset filter")
+
+    async def async_press(self):
+        await self._action(SIID_FILTER, FILTER_RESET_AIID)
+
 
 class ResetSideBrushButton(BaseButton):
-    def __init__(self, coordinator): super().__init__(coordinator, "reset_side_brush", "Reset side brush")
-    async def async_press(self): await self._action(SIID_SIDE_BRUSH, SIDE_BRUSH_RESET_AIID)
+    def __init__(self, coordinator):
+        super().__init__(coordinator, "reset_side_brush", "Reset side brush")
+
+    async def async_press(self):
+        await self._action(SIID_SIDE_BRUSH, SIDE_BRUSH_RESET_AIID)
+
 
 class StopButton(BaseButton):
-    def __init__(self, coordinator): super().__init__(coordinator, "stop_button", "Stop")
-    async def async_press(self): await self._action(SIID_VACUUM, VACUUM_AIID_STOP)
+    def __init__(self, coordinator):
+        super().__init__(coordinator, "stop_button", "Stop")
+
+    async def async_press(self):
+        # 18.2 stop-clean is a full stop; 3.2 would only pause.
+        await self._action(SIID_CLEAN, CLEAN_AIID_STOP)
+
 
 class PlaySoundButton(BaseButton):
-    def __init__(self, coordinator): super().__init__(coordinator, "play_sound", "Play test sound")
-    async def async_press(self): await self._action(SIID_AUDIO, AUDIO_AIID_PLAY_SOUND, refresh=False)
+    def __init__(self, coordinator):
+        super().__init__(coordinator, "play_sound", "Play test sound")
+
+    async def async_press(self):
+        await self._action(SIID_AUDIO, AUDIO_AIID_PLAY_SOUND, refresh=False)
+
 
 class SetVoiceButton(BaseButton):
-    def __init__(self, coordinator): super().__init__(coordinator, "set_voice", "Set voice package")
-    async def async_press(self): await self._action(SIID_AUDIO, AUDIO_AIID_SET_VOICE, refresh=False)
+    def __init__(self, coordinator):
+        super().__init__(coordinator, "set_voice", "Set voice package")
+
+    async def async_press(self):
+        await self._action(SIID_AUDIO, AUDIO_AIID_SET_VOICE, refresh=False)
+
 
 class RequestMapButton(BaseButton):
-    """Ask the robot to refresh its map.
-
-    The cloud map provider performs its normal polling cycle afterwards.
-    Do not force repeated cloud refreshes here: MC1808 users have reported
-    that frequent map requests can trigger Xiaomi API throttling/blacklisting.
-    """
+    """Ask the robot to refresh its map without blocking the service call."""
 
     _COOLDOWN_SECONDS = 30
 
     def __init__(self, coordinator):
         super().__init__(coordinator, "request_map", "Refresh map")
         self._last_request: float | None = None
+        self._unsub_refresh = None
+        self._unsub_cooldown = None
 
     @property
     def available(self) -> bool:
         return super().available and not self._cooldown_active()
 
     def _cooldown_active(self) -> bool:
-        import time
         return (
             self._last_request is not None
             and time.monotonic() - self._last_request < self._COOLDOWN_SECONDS
         )
 
     async def async_press(self):
-        import time
-
         if self._cooldown_active():
             _LOGGER.debug("MC1808 map request ignored during cooldown")
             return
-
-        result = await self.hass.async_add_executor_job(
-            request_map, self.coordinator.client
-        )
+        await self.hass.async_add_executor_job(request_map, self.coordinator.client)
         self._last_request = time.monotonic()
         self.coordinator.last_map_request = dt_util.utcnow()
         self.async_write_ha_state()
+        self._unsub_refresh = async_call_later(self.hass, 8, self._delayed_refresh)
+        self._unsub_cooldown = async_call_later(self.hass, self._COOLDOWN_SECONDS, self._cooldown_end)
 
-        await asyncio.sleep(8)
+    @callback
+    def _delayed_refresh(self, _now):
+        self._unsub_refresh = None
+        self.hass.async_create_task(self._safe_refresh())
+
+    async def _safe_refresh(self):
         try:
             await self.coordinator.async_refresh_map()
         except Exception as err:  # noqa: BLE001
             _LOGGER.warning("Direct MC1808 map refresh failed: %s", err)
 
-        return result
+    @callback
+    def _cooldown_end(self, _now):
+        self._unsub_cooldown = None
+        self.async_write_ha_state()
 
-
+    async def async_will_remove_from_hass(self):
+        for unsub in (self._unsub_refresh, self._unsub_cooldown):
+            if unsub:
+                unsub()
+        await super().async_will_remove_from_hass()
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:

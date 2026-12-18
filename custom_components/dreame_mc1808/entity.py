@@ -15,7 +15,7 @@ class Mc1808Entity(CoordinatorEntity[Mc1808Coordinator]):
     @property
     def device_info(self) -> DeviceInfo:
         return DeviceInfo(
-            identifiers={(DOMAIN, self.coordinator.client.host)},
+            identifiers={(DOMAIN, self.coordinator.device_uid)},
             name=NAME,
             manufacturer="Dreame / Xiaomi",
             model=MODEL,

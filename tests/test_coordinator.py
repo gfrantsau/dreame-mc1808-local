@@ -13,8 +13,12 @@ def run(coro):
 
 
 class _DUC:
-    def __init__(self, hass, logger=None, name=None, update_interval=None):
+    def __init__(self, hass, logger=None, name=None, update_interval=None, config_entry=None):
         self.hass, self.logger, self.name, self.data = hass, logger, name, None
+        self.config_entry = config_entry
+
+    async def async_shutdown(self):
+        pass
 
     def __class_getitem__(cls, item):
         return cls

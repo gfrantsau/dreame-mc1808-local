@@ -70,6 +70,18 @@ class Mc1808Client:
             )
         return item["value"]
 
+    def get_properties(self, properties: dict[str, tuple[int, int]]) -> dict[str, Any]:
+        """Batch-read properties (<=15 per UDP request) instead of one call each."""
+        payload = [{"did": name, "siid": s, "piid": p} for name, (s, p) in properties.items()]
+        result = self._device.get_properties(payload, property_getter="get_properties", max_properties=15)
+        out: dict[str, Any] = {}
+        for item in result:
+            if isinstance(item, dict) and item.get("code", 0) == 0 and "value" in item:
+                did = item.get("did")
+                if did in properties:
+                    out[did] = item["value"]
+        return out
+
     def set_property(self, siid: int, piid: int, value: Any) -> Any:
         return self._device.set_property_by(siid, piid, value)
 

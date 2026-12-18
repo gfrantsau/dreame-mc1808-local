@@ -6,10 +6,11 @@ from homeassistant.core import HomeAssistant, callback
 
 from .const import DOMAIN
 from .coordinator import Mc1808Coordinator
+from .entity import Mc1808Entity
 
 
-class Mc1808MapImage(ImageEntity):
-    """Room map downloaded directly from Xiaomi Cloud (no external image entity involved)."""
+class Mc1808MapImage(Mc1808Entity, ImageEntity):
+    """Room map from Xiaomi Cloud, wired through the CoordinatorEntity lifecycle."""
 
     _attr_name = "Map"
     _attr_content_type = "image/png"
@@ -18,12 +19,9 @@ class Mc1808MapImage(ImageEntity):
     _attr_has_entity_name = True
 
     def __init__(self, hass: HomeAssistant, coordinator: Mc1808Coordinator) -> None:
-        super().__init__(hass)
-        self.coordinator = coordinator
-        self._attr_unique_id = f"{coordinator.client.host}_map_image"
-        self._remove_coordinator_listener = coordinator.async_add_listener(
-            self._handle_coordinator_update
-        )
+        Mc1808Entity.__init__(self, coordinator)
+        ImageEntity.__init__(self, hass)
+        self._attr_unique_id = f"{coordinator.device_uid}_map_image"
 
     @property
     def device_info(self):
@@ -38,7 +36,7 @@ class Mc1808MapImage(ImageEntity):
         snapshot = self.coordinator.direct_map.snapshot
         if snapshot:
             self._attr_image_last_updated = snapshot.fetched_at
-        self.async_write_ha_state()
+        super()._handle_coordinator_update()
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -46,12 +44,6 @@ class Mc1808MapImage(ImageEntity):
         if snapshot:
             self._attr_image_last_updated = snapshot.fetched_at
         self.async_write_ha_state()
-
-    async def async_will_remove_from_hass(self) -> None:
-        if self._remove_coordinator_listener:
-            self._remove_coordinator_listener()
-            self._remove_coordinator_listener = None
-        await super().async_will_remove_from_hass()
 
     async def async_image(self) -> bytes | None:
         snapshot = self.coordinator.direct_map.snapshot
@@ -66,17 +58,15 @@ class Mc1808MapImage(ImageEntity):
             "map_error": self.coordinator.direct_map.last_error,
         }
         if snapshot:
-            attrs.update(
-                {
-                    "map_name": snapshot.map_name,
-                    "rooms": snapshot.rooms,
-                    "room_count": len(snapshot.rooms),
-                    "vacuum_position": snapshot.vacuum_position,
-                    "charger": snapshot.charger,
-                    "map_fetched_at": snapshot.fetched_at.isoformat(),
-                    "calibration_points": snapshot.calibration_points,
-                }
-            )
+            attrs.update({
+                "map_name": snapshot.map_name,
+                "rooms": snapshot.rooms,
+                "room_count": len(snapshot.rooms),
+                "vacuum_position": snapshot.vacuum_position,
+                "charger": snapshot.charger,
+                "map_fetched_at": snapshot.fetched_at.isoformat(),
+                "calibration_points": snapshot.calibration_points,
+            })
         return attrs
 
 

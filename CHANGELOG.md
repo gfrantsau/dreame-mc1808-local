@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.2]
+### Fixed
+- Room/zone clean buttons crashed (called missing coordinator methods); cleaning commands are centralized on the coordinator.
+- Zone cleaning uses the verified flat mc1808 payload; pause uses 3.2 stop-sweeping and Stop uses 18.2 stop-clean; status 4 maps to paused.
+- clean_area reads 18.3 size and is coerced to a number; cumulative sensors are TOTAL_INCREASING.
+- Coordinator batches property reads, shuts down cleanly and detaches the cloud session; map image uses the CoordinatorEntity lifecycle; map refresh no longer blocks the service call.
+- Diagnostics guard empty data; removed single_config_entry; removed dead service schemas.
+### Changed
+- Credentials are stored only in entry.data (options hold the polling interval); existing entries are migrated.
+- Entity/device identity is keyed by the stable miio did instead of the IP; registries are migrated in place.
+
 ## [0.9.1]
 ### Added
 - Crops the native MC1808 map image to the actual rendered map bounds.

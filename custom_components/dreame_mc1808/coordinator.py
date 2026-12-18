@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+import time
 from datetime import timedelta
 import logging
 from typing import Any
@@ -14,8 +16,10 @@ from .client import Mc1808Client
 from .cloud_auth import XiaomiCloudReauthRequired
 from .cloud_map import DirectDreameMap
 from .const import (
+    CLEAN_MODE_ROOM, CLEAN_MODE_ZONE, DOMAIN, MODEL, NAME,
     SIID_AUDIO, SIID_BATTERY, SIID_CLEAN, SIID_DND, SIID_FILTER,
     SIID_MAIN_BRUSH, SIID_SIDE_BRUSH, SIID_TIME, SIID_VACUUM, SIID_WARNING,
+    VACUUM_AIID_START,
 )
 
 PROPERTIES: dict[str, tuple[int, int]] = {
@@ -27,12 +31,11 @@ PROPERTIES: dict[str, tuple[int, int]] = {
     "cleaning_mode": (SIID_CLEAN, 6),
     "clean_time": (SIID_CLEAN, 2),
     "schedule": (SIID_CLEAN, 5),
-    "clean_area": (SIID_CLEAN, 4),
+    "clean_area": (SIID_CLEAN, 3),
     "total_clean_time": (SIID_CLEAN, 13),
     "total_clean_times": (SIID_CLEAN, 14),
     "total_clean_area": (SIID_CLEAN, 15),
     "task_done": (SIID_CLEAN, 18),
-    "task_status": (SIID_CLEAN, 21),
     "water_level": (SIID_CLEAN, 20),
     "clean_status": (SIID_CLEAN, 22),
     "save_map_status": (SIID_CLEAN, 23),
@@ -53,6 +56,11 @@ PROPERTIES: dict[str, tuple[int, int]] = {
 
 REQUIRED_PROPERTIES = ("battery", "status", "fault")
 MAP_POLL_INTERVAL = timedelta(seconds=60)
+# While the robot is moving, poll the cloud map much more often so the
+# position marker tracks near-real-time (the cloud object is the only
+# source of coordinates on this model).
+MAP_FAST_INTERVAL = timedelta(seconds=10)
+MOVING_STATUSES = (1, 5)  # cleaning, returning
 
 
 class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -70,32 +78,34 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.last_map_request = None
         self._entry = entry
         self._reauth_started = False
+        self._last_map_fetch = 0.0
+        self.device_uid = client.cloud_device_id()
         self.direct_map = DirectDreameMap(
-            hass,
-            client.cloud_device_id(),
-            cloud_username,
-            cloud_password,
-            cloud_server,
+            hass, self.device_uid, cloud_username, cloud_password, cloud_server
         )
         self._map_unsub = None
+        self._fast_unsub = None
         super().__init__(
             hass,
             logger=logging.getLogger(__name__),
-            name="Dreame MC1808",
+            name=NAME,
             update_interval=timedelta(seconds=poll_interval),
+            config_entry=entry,
         )
-
         self._map_unsub = async_track_time_interval(
             hass, self._async_periodic_map_refresh, MAP_POLL_INTERVAL
+        )
+        self._fast_unsub = async_track_time_interval(
+            hass, self._async_fast_map_refresh, MAP_FAST_INTERVAL
         )
 
     @property
     def device_info(self) -> DeviceInfo:
         return DeviceInfo(
-            identifiers={("dreame_mc1808", self.client.host)},
-            name="Dreame MC1808",
+            identifiers={(DOMAIN, self.device_uid)},
+            name=NAME,
             manufacturer="Dreame / Xiaomi",
-            model="dreame.vacuum.mc1808",
+            model=MODEL,
         )
 
     async def async_initialize_map(self) -> None:
@@ -108,14 +118,12 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     @callback
     def _async_start_cloud_reauth(self, err: XiaomiCloudReauthRequired) -> None:
-        """Ask the user to log in to Xiaomi Cloud again (captcha / e-mail code / password)."""
         self.direct_map.last_error = str(err)
         if self._entry is None or self._reauth_started:
             return
         self._reauth_started = True
         self.logger.warning(
-            "Xiaomi Cloud login needs your attention (%s). Open Settings > Devices & services "
-            "and re-authenticate the Dreame MC1808 integration to restore the live map.",
+            "Xiaomi Cloud login needs your attention (%s). Re-authenticate the integration.",
             err.reason,
         )
         self._entry.async_start_reauth(self.hass)
@@ -126,40 +134,64 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         except XiaomiCloudReauthRequired as err:
             self._async_start_cloud_reauth(err)
             raise
-        data = dict(self.data or {})
-        data["map_last_update"] = snapshot.fetched_at.isoformat()
-        self.async_set_updated_data(data)
+        self._last_map_fetch = time.monotonic()
+        if self.data is not None:
+            data = dict(self.data)
+            data["map_last_update"] = snapshot.fetched_at.isoformat()
+            self.async_set_updated_data(data)
 
     async def _async_periodic_map_refresh(self, _now) -> None:
-        # One cloud map request per minute is intentionally conservative.
         try:
             await self.async_refresh_map()
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Periodic direct map refresh failed: %s", err)
 
+    async def _async_fast_map_refresh(self, _now) -> None:
+        status = (self.data or {}).get("status")
+        if status not in MOVING_STATUSES:
+            return
+        if time.monotonic() - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
+            return
+        try:
+            await self.async_refresh_map()
+        except Exception as err:  # noqa: BLE001
+            self.logger.debug("Fast map refresh failed: %s", err)
+
+    async def async_clean_rooms(self, room_ids, repeats=1, fan_speed=1, water_level=3) -> None:
+        selections = [[int(r), int(repeats), int(fan_speed), int(water_level), 1] for r in room_ids]
+        payload = json.dumps({"selects": selections}, separators=(",", ":"))
+        await self.hass.async_add_executor_job(
+            self.client.call_action, SIID_CLEAN, VACUUM_AIID_START,
+            [{"piid": 1, "value": CLEAN_MODE_ROOM}, {"piid": 21, "value": payload}],
+        )
+        await self.async_request_refresh()
+
+    async def async_clean_zone(self, x1, y1, x2, y2, repeats=1, fan_speed=1, water_level=3) -> None:
+        payload = json.dumps(
+            {"areas": [[int(x1), int(y1), int(x2), int(y2), int(repeats), int(fan_speed), int(water_level)]]},
+            separators=(",", ":"),
+        )
+        await self.hass.async_add_executor_job(
+            self.client.call_action, SIID_CLEAN, VACUUM_AIID_START,
+            [{"piid": 1, "value": CLEAN_MODE_ZONE}, {"piid": 21, "value": payload}],
+        )
+        await self.async_request_refresh()
+
     async def async_will_remove_from_hass(self) -> None:
-        if self._map_unsub:
-            self._map_unsub()
-            self._map_unsub = None
+        for unsub in (self._map_unsub, self._fast_unsub):
+            if unsub:
+                unsub()
+        self._map_unsub = None
+        self._fast_unsub = None
+        self.direct_map.cloud.detach()
+        await self.async_shutdown()
 
     async def _async_update_data(self) -> dict[str, Any]:
-        previous = dict(self.data or {})
-        data = dict(previous)
-        success_count = 0
-
-        for name, (siid, piid) in PROPERTIES.items():
-            try:
-                data[name] = await self.hass.async_add_executor_job(
-                    self.client.get_property, siid, piid
-                )
-                success_count += 1
-            except Exception as err:  # noqa: BLE001
-                self.logger.debug(
-                    "MC1808 property %s/%s (%s) failed: %s", siid, piid, name, err
-                )
-
-        if not any(key not in previous for key in REQUIRED_PROPERTIES) and success_count:
-            return data
-        if success_count == 0 or any(key not in data for key in REQUIRED_PROPERTIES):
-            raise UpdateFailed("Unable to read required MC1808 properties")
-        return data
+        try:
+            fresh = await self.hass.async_add_executor_job(self.client.get_properties, PROPERTIES)
+        except Exception as err:  # noqa: BLE001
+            raise UpdateFailed(f"Unable to read MC1808 properties: {err}") from err
+        missing = [key for key in REQUIRED_PROPERTIES if key not in fresh]
+        if missing:
+            raise UpdateFailed(f"Unable to read required MC1808 properties: {', '.join(missing)}")
+        return {**(self.data or {}), **fresh}

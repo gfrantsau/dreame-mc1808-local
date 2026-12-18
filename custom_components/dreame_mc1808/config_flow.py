@@ -82,8 +82,8 @@ def _password_selector() -> selector.TextSelector:
 
 
 def _entry_value(entry: config_entries.ConfigEntry, key: str, default: Any = "") -> Any:
-    """Options override the data stored at setup time (same rule as ``async_setup_entry``)."""
-    return entry.options.get(key, entry.data.get(key, default))
+    """Credentials live in entry.data; options only carry behavioural settings."""
+    return entry.data.get(key, entry.options.get(key, default))
 
 
 class _CloudAuthFlowMixin:
@@ -254,7 +254,7 @@ class _CloudAuthFlowMixin:
 
 class ConfigFlow(_CloudAuthFlowMixin, config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 2
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     def __init__(self) -> None:
         self._user_input: dict[str, object] = {}
@@ -276,7 +276,8 @@ class ConfigFlow(_CloudAuthFlowMixin, config_entries.ConfigFlow, domain=DOMAIN):
                     if getattr(info, "model", None) != MODEL:
                         errors["base"] = "wrong_model"
                     else:
-                        await self.async_set_unique_id(f"{MODEL}:{user_input[CONF_HOST]}")
+                        device_uid = await self.hass.async_add_executor_job(client.cloud_device_id)
+                        await self.async_set_unique_id(f"{MODEL}:{device_uid}")
                         self._abort_if_unique_id_configured()
                         self._user_input = dict(user_input)
                         return await self.async_step_options()
@@ -405,10 +406,7 @@ class ConfigFlow(_CloudAuthFlowMixin, config_entries.ConfigFlow, domain=DOMAIN):
         entry = self._reauth_entry
         creds = self._pending_cloud_data
         new_data = {**entry.data, **{key: creds[key] for key in _CLOUD_KEYS}}
-        new_options = dict(entry.options)
-        for key in _CLOUD_KEYS:
-            if key in new_options:
-                new_options[key] = creds[key]
+        new_options = {key: value for key, value in entry.options.items() if key not in _CLOUD_KEYS}
         changed = self.hass.config_entries.async_update_entry(entry, data=new_data, options=new_options)
         if not changed:
             # The update listener reloads on a change; reload explicitly otherwise.
@@ -487,7 +485,7 @@ class OptionsFlow(_CloudAuthFlowMixin, config_entries.OptionsFlow):
             data_schema=vol.Schema({
                 vol.Required(
                     CONF_POLL_INTERVAL,
-                    default=_clean_poll_interval(_entry_value(entry, CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)),
+                    default=_clean_poll_interval(entry.options.get(CONF_POLL_INTERVAL, entry.data.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL))),
                 ): _poll_interval_selector(),
                 vol.Required(CONF_CLOUD_USERNAME, default=_entry_value(entry, CONF_CLOUD_USERNAME)): str,
                 vol.Required(CONF_CLOUD_PASSWORD, default=_entry_value(entry, CONF_CLOUD_PASSWORD)): _password_selector(),
@@ -497,4 +495,11 @@ class OptionsFlow(_CloudAuthFlowMixin, config_entries.OptionsFlow):
         )
 
     async def _async_cloud_login_done(self):
-        return self.async_create_entry(title="", data=self._pending_cloud_data)
+        entry = self.entry
+        creds = {key: self._pending_cloud_data[key] for key in _CLOUD_KEYS}
+        poll = _clean_poll_interval(self._pending_cloud_data.get(CONF_POLL_INTERVAL))
+        new_data = {**entry.data, **creds}
+        new_options = {key: value for key, value in entry.options.items() if key not in _CLOUD_KEYS}
+        new_options[CONF_POLL_INTERVAL] = poll
+        self.hass.config_entries.async_update_entry(entry, data=new_data, options=new_options)
+        return self.async_create_entry(title="", data=new_options)

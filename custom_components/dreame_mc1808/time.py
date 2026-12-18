@@ -40,7 +40,7 @@ class Mc1808DndTime(Mc1808Entity, TimeEntity):
         self._key = key
         self._piid = piid
         self._attr_name = name
-        self._attr_unique_id = f"{coordinator.client.host}_{key}"
+        self._attr_unique_id = f"{coordinator.device_uid}_{key}"
 
     @property
     def native_value(self) -> time | None:

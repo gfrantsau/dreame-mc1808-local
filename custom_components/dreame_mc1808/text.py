@@ -16,7 +16,7 @@ class Mc1808VoicePackageText(Mc1808Entity, TextEntity):
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_voice_package_text"
+        self._attr_unique_id = f"{coordinator.device_uid}_voice_package_text"
         self._attr_native_max = 255
 
     @property
@@ -37,7 +37,7 @@ class Mc1808ScheduleText(Mc1808Entity, TextEntity):
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_schedule_raw"
+        self._attr_unique_id = f"{coordinator.device_uid}_schedule_raw"
 
     @property
     def native_value(self) -> str:

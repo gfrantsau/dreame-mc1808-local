@@ -110,7 +110,7 @@ def entry_stub():
     return types.SimpleNamespace(
         entry_id="e1",
         data={"host": "1.2.3.4", "token": "a" * 32, "cloud_username": "user@example.com", "cloud_password": "old", "cloud_server": "ru"},
-        options={"cloud_username": "user@example.com", "cloud_password": "old", "cloud_server": "ru", "poll_interval": 10},
+        options={"poll_interval": 10},
     )
 
 
@@ -127,7 +127,8 @@ def test_reauth_flow_updates_data_and_options_and_finishes():
     assert form["step_id"] == "cloud_two_factor"
     result = run(flow.async_step_cloud_two_factor({"two_factor_code": "123456", "resend_code": False}))
     assert result == {"type": "abort", "reason": "reauth_successful"}
-    assert entry.data["cloud_password"] == "newpass" and entry.options["cloud_password"] == "newpass"
+    assert entry.data["cloud_password"] == "newpass"
+    assert "cloud_password" not in entry.options                         # creds never stored in options
     assert entry.options["poll_interval"] == 10                          # unrelated options untouched
 
 
@@ -135,7 +136,7 @@ def test_reauth_with_unchanged_credentials_still_reloads_entry():
     sim = XiaomiSim("plain")
     flow = new_flow(sim)
     entry = entry_stub()
-    entry.data["cloud_password"] = entry.options["cloud_password"] = "same"
+    entry.data["cloud_password"] = "same"
     flow.hass.config_entries.entry = entry
     flow.context = {"entry_id": "e1"}
     run(flow.async_step_reauth({}))
@@ -169,7 +170,9 @@ def test_options_flow_captcha_step_is_reachable():
     form = run(flow.async_step_init({"poll_interval": 10, "cloud_username": "u@x.y", "cloud_password": "p", "cloud_server": "ru"}))
     assert form["step_id"] == "cloud_captcha" and form["placeholders"]["captcha_image"]
     done = run(flow.async_step_cloud_captcha({"captcha_code": "AbCd"}))
-    assert done["type"] == "create_entry" and done["data"]["cloud_username"] == "u@x.y"
+    assert done["type"] == "create_entry"
+    assert entry.data["cloud_username"] == "u@x.y"                       # creds written to data
+    assert "cloud_username" not in done["data"]                          # options carry only the interval
 
 
 def test_poll_interval_from_number_box_is_stored_as_clamped_int():

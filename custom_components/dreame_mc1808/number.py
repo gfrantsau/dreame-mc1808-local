@@ -17,7 +17,7 @@ class Mc1808Volume(Mc1808Entity, NumberEntity):
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_volume"
+        self._attr_unique_id = f"{coordinator.device_uid}_volume"
 
     @property
     def native_value(self) -> float | None:

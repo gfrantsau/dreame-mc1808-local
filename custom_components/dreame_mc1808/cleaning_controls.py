@@ -71,7 +71,7 @@ class Mc1808RoomIdsText(Mc1808Entity, RestoreEntity, TextEntity):
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_room_ids"
+        self._attr_unique_id = f"{coordinator.device_uid}_room_ids"
         self._value = ""
 
     @property
@@ -108,7 +108,7 @@ class Mc1808ZoneCoordinatesText(Mc1808Entity, RestoreEntity, TextEntity):
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_zone_coordinates"
+        self._attr_unique_id = f"{coordinator.device_uid}_zone_coordinates"
         self._value = ""
 
     @property
@@ -140,7 +140,7 @@ class _BaseRepeatsNumber(Mc1808Entity, RestoreEntity, NumberEntity):
 
     def __init__(self, coordinator: Mc1808Coordinator, key: str, name: str) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_{key}"
+        self._attr_unique_id = f"{coordinator.device_uid}_{key}"
         self._attr_name = name
         self._value = 1.0
 
@@ -186,18 +186,18 @@ def _state_by_unique_id(hass: Any, domain: str, unique_id: str) -> str | None:
 class _BaseCleanButton(Mc1808Entity, ButtonEntity):
     def __init__(self, coordinator: Mc1808Coordinator, key: str, name: str, icon: str) -> None:
         super().__init__(coordinator)
-        self._attr_unique_id = f"{coordinator.client.host}_{key}"
+        self._attr_unique_id = f"{coordinator.device_uid}_{key}"
         self._attr_name = name
         self._attr_icon = icon
 
     def _value(self, suffix: str) -> str | None:
         return _state_by_unique_id(
-            self.hass, "text", f"{self.coordinator.client.host}_{suffix}"
+            self.hass, "text", f"{self.coordinator.device_uid}_{suffix}"
         )
 
     def _number_value(self, suffix: str) -> int:
         state_value = _state_by_unique_id(
-            self.hass, "number", f"{self.coordinator.client.host}_{suffix}"
+            self.hass, "number", f"{self.coordinator.device_uid}_{suffix}"
         )
         if state_value is None:
             return 1

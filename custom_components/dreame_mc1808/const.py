@@ -3,7 +3,7 @@ from __future__ import annotations
 DOMAIN = "dreame_mc1808"
 NAME = "Dreame MC1808 Local"
 MODEL = "dreame.vacuum.mc1808"
-VERSION = "0.9.1"
+VERSION = "0.9.2"
 
 CONF_TOKEN = "token"
 CONF_POLL_INTERVAL = "poll_interval"
@@ -34,6 +34,8 @@ BATTERY_AIID_HOME = 1
 # Vacuum
 VACUUM_AIID_START = 1
 VACUUM_AIID_STOP = 2
+VACUUM_AIID_PAUSE = 2  # 3.2 stop-sweeping = pause
+CLEAN_AIID_STOP = 2  # 18.2 stop-clean = full stop
 # Identify
 IDENTIFY_AIID = 1
 # Consumables
@@ -77,12 +79,7 @@ WATER_LEVELS = {
     3: "High",
 }
 
-CLEAN_MODES = {
-    0: "Quiet",
-    1: "Standard",
-    2: "Strong",
-    3: "Turbo",
-}
+CLEAN_MODES = dict(FAN_SPEEDS)  # one source of truth for property 18.6
 
 CHARGING_STATES = {
     1: "Charging",

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
+from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.const import PERCENTAGE, UnitOfArea, UnitOfTime
 from homeassistant.helpers.entity import EntityCategory
 
@@ -40,7 +40,6 @@ SENSORS = (
     SensorSpec("main_brush_left_time", "Main brush remaining time", UnitOfTime.HOURS),
     SensorSpec("side_brush_left_time", "Side brush remaining time", UnitOfTime.HOURS),
     SensorSpec("filter_left_time", "Filter remaining time", UnitOfTime.HOURS),
-    SensorSpec("task_status", "Task status"),
     SensorSpec("fault", "Fault code", category=EntityCategory.DIAGNOSTIC),
     SensorSpec("warn_code", "Warning code", category=EntityCategory.DIAGNOSTIC),
     SensorSpec("task_done", "Task done", category=EntityCategory.DIAGNOSTIC),
@@ -59,10 +58,12 @@ class Mc1808Sensor(Mc1808Entity, SensorEntity):
         super().__init__(coordinator)
         self._spec = spec
         self._attr_name = spec.name
-        self._attr_unique_id = f"{coordinator.client.host}_{spec.key}"
+        self._attr_unique_id = f"{coordinator.device_uid}_{spec.key}"
         self._attr_native_unit_of_measurement = spec.unit
         self._attr_device_class = spec.device_class
         self._attr_entity_category = spec.category
+        if spec.key in ("total_clean_time", "total_clean_times", "total_clean_area"):
+            self._attr_state_class = SensorStateClass.TOTAL_INCREASING
 
     @property
     def native_value(self) -> Any:
@@ -80,10 +81,6 @@ class Mc1808Sensor(Mc1808Entity, SensorEntity):
             return WORK_MODES.get(code, code)
         if key == "cleaning_mode" and code is not None:
             return CLEAN_MODES.get(code, code)
-        if key == "task_status" and code is not None:
-            # Task status is not consistently exposed by every firmware build;
-            # if the property is missing, we simply expose no value.
-            return TASK_STATUS.get(code, code)
         if key == "fault" and code is not None:
             return code
         if key == "warn_code" and code is not None:
@@ -107,13 +104,11 @@ class Mc1808Sensor(Mc1808Entity, SensorEntity):
         if key == "map_room_count":
             snapshot = self.coordinator.direct_map.snapshot
             return len(snapshot.rooms) if snapshot else 0
-        if key == "clean_area" and value in (None, ""):
+        if key == "clean_area":
             try:
-                if int(self.coordinator.data.get("status")) not in (1, 3, 4):
-                    return 0
+                return float(value)
             except (TypeError, ValueError):
-                pass
-            return None
+                return None
         return value
 
     @property
