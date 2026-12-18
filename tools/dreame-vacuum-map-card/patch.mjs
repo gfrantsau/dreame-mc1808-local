@@ -106,14 +106,29 @@ edit('src/utils/deviceEntities.ts', (s) => {
 edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
   s = mustReplace(
     s,
-    /export interface DeviceEntities \{\s*status: 'loading' \| 'ready' \| 'error';\s*get: \(domain: string, translationKey: string\) => string \| undefined;\s*getRoom:/,
+    /export interface DeviceEntities \{\s*status: 'loading' \| 'ready' \| 'error';\s*get: \(domain: string, translationKey: string\) => string \| undefined;\s*getMap: \(\) => string \| undefined;\s*getRoom:/,
     "export interface DeviceEntities {\n  status: 'loading' | 'ready' | 'error';\n  get: (domain: string, translationKey: string) => string | undefined;\n  getMap: () => string | undefined;\n  getRoom:",
     'device entities API'
   );
+
+  s = mustReplace(
+    s,
+    /const entries = await currentHass\.callWS<EntityRegistryEntry\[\]>\(\{ type: 'config\/entity_registry\/list' \}\);/,
+    "const entries = await currentHass.callWS<EntityRegistryEntry[]>({ type: 'config/entity_registry/list' });\n        const normalizedEntries = entries.map((entry) => {\n          if (entry.translation_key) return entry;\n          const state = currentHass.states[entry.entity_id];\n          const text = (entry.entity_id + ' ' + String(state?.attributes?.friendly_name ?? '')).toLowerCase();\n          const aliases: Array<{ domain: string; key: string; translationKey: string }> = [\n            { domain: 'select', key: 'cleaning_mode', translationKey: 'suction_level' },\n            { domain: 'select', key: 'water_level', translationKey: 'water_volume' },\n            { domain: 'number', key: 'volume', translationKey: 'volume' },\n            { domain: 'switch', key: 'do_not_disturb', translationKey: 'dnd' },\n            { domain: 'switch', key: 'dnd', translationKey: 'dnd' },\n            { domain: 'time', key: 'dnd_start_time', translationKey: 'dnd_start' },\n            { domain: 'time', key: 'dnd_stop_time', translationKey: 'dnd_end' },\n          ];\n          const domain = entry.entity_id.split('.')[0];\n          const match = aliases.find((alias) =>\n            alias.domain === domain &&\n            (entry.entity_id.toLowerCase().includes('_' + alias.key) || text.includes(alias.key.replaceAll('_', ' ')))\n          );\n          return match ? { ...entry, translation_key: match.translationKey } : entry;\n        });",
+    'MC1808 entity aliases'
+  );
+
+  s = mustReplace(
+    s,
+    /setIndex\(indexDeviceEntities\(entries, vacuum\.device_id, curatedCompanionKeys\(\)\)\);/,
+    "setIndex(indexDeviceEntities(normalizedEntries, vacuum.device_id, curatedCompanionKeys()));",
+    'MC1808 normalized index'
+  );
+
   return mustReplace(
     s,
-    /return \{\s*status,\s*get: \(domain, translationKey\) =>\s*ready \? index\.entities\.get\(entityLookupKey\(domain, translationKey\)\) : undefined,\s*getRoom:/,
-    "return {\n      status,\n      get: (domain, translationKey) =>\n        ready ? index.entities.get(entityLookupKey(domain, translationKey)) : undefined,\n      getMap: () => (ready ? index.mapEntityId : undefined),\n      getRoom:",
+    /return \{\s*status,\s*get: \(domain, translationKey\) =>\s*ready \? index\.entities\.get\(entityLookupKey\(domain, translationKey\)\) : undefined,\s*getMap:/,
+    "return {\n      status,\n      get: (domain, translationKey) =>\n        ready ? index.entities.get(entityLookupKey(domain, translationKey)) : undefined,\n      getMap:",
     'getMap implementation'
   );
 });
