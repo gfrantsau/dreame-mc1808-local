@@ -226,7 +226,7 @@ edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
   return mustReplace(
     s,
     /const entries = await currentHass\.callWS<EntityRegistryEntry\[\]>\(\{ type: 'config\/entity_registry\/list' \}\);\s*if \(!active\) return;\s*setIndex\(indexDeviceEntities\(entries, vacuum\.device_id, curatedCompanionKeys\(\)\)\);/,
-    \`const entries = await currentHass.callWS<EntityRegistryEntry[]>({ type: 'config/entity_registry/list' });
+    `const entries = await currentHass.callWS<EntityRegistryEntry[]>({ type: 'config/entity_registry/list' });
         if (!active) return;
 
         const normalizedEntries = entries.map((entry) => {
@@ -264,7 +264,7 @@ edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
           return match ? { ...entry, translation_key: match.translationKey } : entry;
         });
 
-        setIndex(indexDeviceEntities(normalizedEntries, vacuum.device_id, curatedCompanionKeys()));\`,
+        setIndex(indexDeviceEntities(normalizedEntries, vacuum.device_id, curatedCompanionKeys()));`,
     'MC1808 entity registry aliases'
   );
 });
@@ -273,7 +273,7 @@ edit('src/components/DreameVacuumCard/DreameVacuumCard.tsx', (s) => {
   return mustReplace(
     s,
     /const mapEntityId = resolveMapEntityId\(config\.map_entity, deviceEntities\.getMap\(\)\);\s*const cameraAttributes = mapEntityId \? hass\.states\[mapEntityId\]\?\.attributes : undefined;\s*const mapFloor = readLiveMapFloor\(entity\?\.attributes\.selected_map_id, cameraAttributes, loadedImageKey\);\s*const mapReady = mapFloor\.floorReady && mapFloor\.imageReady;/,
-    \`const mapEntityId = resolveMapEntityId(config.map_entity, deviceEntities.getMap());
+    `const mapEntityId = resolveMapEntityId(config.map_entity, deviceEntities.getMap());
   const mapState = mapEntityId ? hass.states[mapEntityId] : undefined;
   const cameraAttributes = mapState?.attributes;
   const isImageMap = mapEntityId.startsWith('image.');
@@ -295,7 +295,7 @@ edit('src/components/DreameVacuumCard/DreameVacuumCard.tsx', (s) => {
         imageReady: imageMapToken !== null && imageMapToken === loadedImageKey,
       }
     : readLiveMapFloor(entity?.attributes.selected_map_id, cameraAttributes, loadedImageKey);
-  const mapReady = isImageMap ? mapFloor.imageReady : mapFloor.floorReady && mapFloor.imageReady;\`,
+  const mapReady = isImageMap ? mapFloor.imageReady : mapFloor.floorReady && mapFloor.imageReady;`,
     'MC1808 image map readiness'
   );
 });
@@ -304,12 +304,12 @@ edit('src/components/CleaningModeModal/CustomizeMode.tsx', (s) => {
   return mustReplace(
     s,
     /const mapEntityId = resolveMapEntityId\(config\.map_entity, getMap\(\)\);\s*const camera = mapEntityId \? hass\.states\[mapEntityId\] : undefined;\s*const mapFloor = readLiveMapFloor\(hass\.states\[config\.entity\]\?\.attributes\.selected_map_id, camera\?\.attributes\);/,
-    \`const mapEntityId = resolveMapEntityId(config.map_entity, getMap());
+    `const mapEntityId = resolveMapEntityId(config.map_entity, getMap());
   const camera = mapEntityId ? hass.states[mapEntityId] : undefined;
   const isImageMap = mapEntityId.startsWith('image.');
   const mapFloor = isImageMap
     ? { floorReady: Boolean(camera), imageReady: Boolean(camera) }
-    : readLiveMapFloor(hass.states[config.entity]?.attributes.selected_map_id, camera?.attributes);\`,
+    : readLiveMapFloor(hass.states[config.entity]?.attributes.selected_map_id, camera?.attributes);`,
     'MC1808 customize map readiness'
   );
 });
@@ -318,7 +318,7 @@ edit('src/components/VacuumMap/VacuumMap.tsx', (s) => {
   s = mustReplace(
     s,
     /function measurePicture\(img: HTMLImageElement\): PictureRect \| null \{[\s\S]*?\n\}/,
-    \`function measurePicture(img: HTMLImageElement): PictureRect | null {
+    `function measurePicture(img: HTMLImageElement): PictureRect | null {
   const rect = containedRect(img.offsetWidth, img.offsetHeight, img.naturalWidth, img.naturalHeight);
   return rect && { ...rect, left: img.offsetLeft + rect.left, top: img.offsetTop + rect.top };
 }
@@ -438,44 +438,44 @@ function detectImageCrop(img: HTMLImageElement): ImageCrop | null {
   } catch {
     return null;
   }
-}\`,
+}`,
     'MC1808 image crop detector'
   );
 
   s = mustReplace(
     s,
     /const \[imageDimensions, setImageDimensions\] = useState\(\{ width: 0, height: 0 \}\);/,
-    \`const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
-  const [imageCrop, setImageCrop] = useState<ImageCrop | null>(null);\`,
+    `const [imageDimensions, setImageDimensions] = useState({ width: 0, height: 0 });
+  const [imageCrop, setImageCrop] = useState<ImageCrop | null>(null);`,
     'MC1808 image crop state'
   );
 
   s = mustReplace(
     s,
     /if \(!mapUrl \|\| !img\.naturalWidth \|\| !img\.naturalHeight\) return;\s*setImageDimensions\(\{ width: img\.naturalWidth, height: img\.naturalHeight \}\);/,
-    \`if (!mapUrl || !img.naturalWidth || !img.naturalHeight) return;
+    `if (!mapUrl || !img.naturalWidth || !img.naturalHeight) return;
       setImageDimensions({ width: img.naturalWidth, height: img.naturalHeight });
-      setImageCrop(mapEntityId.startsWith('image.') ? detectImageCrop(img) : null);\`,
+      setImageCrop(mapEntityId.startsWith('image.') ? detectImageCrop(img) : null);`,
     'MC1808 crop on image load'
   );
 
   s = mustReplace(
     s,
     /contentStyle=\{\{\s*width: '100%',\s*height: '100%',\s*display: 'flex',\s*alignItems: 'center',\s*justifyContent: 'center',\s*\}\}/,
-    \`contentStyle={{
+    `contentStyle={{
               width: mapEntityId.startsWith('image.') ? 'fit-content' : '100%',
               height: mapEntityId.startsWith('image.') ? 'fit-content' : '100%',
               display: mapEntityId.startsWith('image.') ? 'block' : 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-            }}\`,
+            }}`,
     'MC1808 crop transform content sizing'
   );
 
   s = mustReplace(
     s,
     /<div className="vacuum-map__content">/,
-    \`<div
+    `<div
               className="vacuum-map__viewport"
               style={{
                 width: imageCrop?.width ?? imageDimensions.width,
@@ -489,23 +489,23 @@ function detectImageCrop(img: HTMLImageElement): ImageCrop | null {
                     ? {
                         width: imageDimensions.width,
                         height: imageDimensions.height,
-                        transform: \\\`translate(\${-imageCrop.left}px, \${-imageCrop.top}px)\\\`,
+                        transform: \`translate(\${-imageCrop.left}px, \${-imageCrop.top}px)\`,
                       }
                     : {
                         width: imageDimensions.width || undefined,
                         height: imageDimensions.height || undefined,
                       }
                 }
-              >\`,
+              >`,
     'MC1808 crop viewport'
   );
 
   s = mustReplace(
     s,
     /            <\/div>\s*<\/TransformComponent>/,
-    \`              </div>
+    `              </div>
             </div>
-          </TransformComponent>\`,
+          </TransformComponent>`,
     'MC1808 crop viewport close'
   );
 
@@ -515,7 +515,7 @@ function detectImageCrop(img: HTMLImageElement): ImageCrop | null {
 edit('src/components/VacuumMap/VacuumMap.scss', (s) => {
   const marker = "  &__image {\\n";
   if (!s.includes(marker)) throw new Error('Pattern not found: image styles');
-  const addition = \`  &--image {
+  const addition = `  &--image {
     & .vacuum-map__viewport {
       position: relative;
       overflow: hidden;
@@ -536,7 +536,7 @@ edit('src/components/VacuumMap/VacuumMap.scss', (s) => {
     }
   }
 
-\`;
+`;
   return s.replace(marker, addition + marker);
 });
 console.log('MC1808 image-map adapter patch applied.');
