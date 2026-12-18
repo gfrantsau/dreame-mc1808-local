@@ -104,7 +104,7 @@ class DirectDreameMap:
         return snapshot
 
     def _parse_raw_map(self, raw: bytes) -> MapSnapshot:
-        from vacuum_map_parser_base.config.color import ColorsPalette
+        from vacuum_map_parser_base.config.color import ColorsPalette, SupportedColor
         from vacuum_map_parser_base.config.drawable import Drawable
         from vacuum_map_parser_base.config.image_config import ImageConfig
         from vacuum_map_parser_base.config.size import Sizes
@@ -143,7 +143,7 @@ class DirectDreameMap:
         # The Dreame parser returns a full canvas whose MAP_OUTSIDE color may
         # occupy most of the image. Crop that empty canvas here once, so every
         # Home Assistant image consumer receives a tight map image.
-        outside = ColorsPalette().get_color(__import__("vacuum_map_parser_base.config.color", fromlist=["SupportedColor"]).SupportedColor.MAP_OUTSIDE)
+        outside = ColorsPalette().get_color(SupportedColor.MAP_OUTSIDE)
         if len(outside) == 3:
             outside = (*outside, 255)
         background = Image.new("RGBA", image.size, tuple(outside))
