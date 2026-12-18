@@ -106,7 +106,7 @@ edit('src/utils/deviceEntities.ts', (s) => {
 edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
   s = mustReplace(
     s,
-    /export interface DeviceEntities \{\s*status: 'loading' \| 'ready' \| 'error';\s*get: \(domain: string, translationKey: string\) => string \| undefined;\s*getMap: \(\) => string \| undefined;\s*getRoom:/,
+    /export interface DeviceEntities \{\s*status: 'loading' \| 'ready' \| 'error';\s*get: \(domain: string, translationKey: string\) => string \| undefined;\s*getRoom:/,
     "export interface DeviceEntities {\n  status: 'loading' | 'ready' | 'error';\n  get: (domain: string, translationKey: string) => string | undefined;\n  getMap: () => string | undefined;\n  getRoom:",
     'device entities API'
   );
