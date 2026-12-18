@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.1]
+### Added
+- Crops the native MC1808 map image to the actual rendered map bounds.
+- Publishes calibration points with the native map image for precise room, robot and charger overlays.
+- Invalidates pre-crop cached maps so the new image format is generated automatically.
+
+### Changed
+- Bumped the integration version to **0.9.1**.
+
 ## [0.9.0]
 ### Added
 - Added dedicated **Controls** for room cleaning: Room IDs, Room repeats and Clean rooms.
