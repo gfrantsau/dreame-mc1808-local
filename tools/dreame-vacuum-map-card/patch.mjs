@@ -281,7 +281,7 @@ edit('src/components/VacuumMap/VacuumMap.tsx', (s) => {
 
   s = mustReplace(
     s,
-    /const handleImageLoad = useCallback\([\s\S]*?\n  \}, \[mapUrl, onImageDimensionsChange\]\);/,
+    /const handleImageLoad = useCallback\([\s\S]*?\n  \}, \[[\s\S]*?\]\);/,
     "const handleImageLoad = useCallback(\n    (e: React.SyntheticEvent<HTMLImageElement>) => {\n      const img = e.currentTarget;\n      if (!mapUrl || !img.naturalWidth || !img.naturalHeight) return;\n\n      if (mapEntityId.startsWith('image.') && croppedMapUrl === null) {\n        const crop = detectImageCrop(img);\n        if (crop && (crop.left > 0 || crop.top > 0 || crop.width < img.naturalWidth || crop.height < img.naturalHeight)) {\n          try {\n            const canvas = document.createElement('canvas');\n            canvas.width = crop.width;\n            canvas.height = crop.height;\n            const context = canvas.getContext('2d');\n            if (context) {\n              context.drawImage(img, crop.left, crop.top, crop.width, crop.height, 0, 0, crop.width, crop.height);\n              setCroppedMapUrl(canvas.toDataURL('image/png'));\n              return;\n            }\n          } catch {\n            // Fall back to the original HA image if canvas extraction is blocked.\n          }\n        }\n      }\n\n      setImageDimensions({ width: img.naturalWidth, height: img.naturalHeight });\n      setPictureFrame(measurePicture(img));\n      onImageDimensionsChange?.(img.naturalWidth, img.naturalHeight, mapUrl);\n    },\n    [croppedMapUrl, mapEntityId, mapUrl, onImageDimensionsChange]\n  );",
     'MC1808 crop on image load'
   );
