@@ -156,7 +156,82 @@ edit('src/utils/roomParser.ts', (s) => {
   );
 });
 
-edit('src/components/VacuumMap/VacuumMap.tsx', (s) => {\n  s = mustReplace(\n    s,\n    /interface MapControlsWrapperProps \{[\s\S]*?onResetTransformReady: \(resetFn: \(\) => void\) => void;\n\}/,\n    "interface MapControlsWrapperProps {\n  showViewToggle: boolean;\n  showZoomControls: boolean;\n  viewMode: RoomViewMode;\n  onViewToggle: () => void;\n  isMapLocked: boolean;\n  onToggleLock: () => void;\n  isImageMap: boolean;\n  onResetTransformReady: (resetFn: () => void) => void;\n}",\n    'image map fit prop',\n  );\n\n  s = mustReplace(\n    s,\n    /const \{ zoomIn, zoomOut, resetTransform \} = useControls\(\);[\s\S]*?onResetTransformReady\(resetTransform\);\n  \}, \[resetTransform, onResetTransformReady\]\);/,\n    "const { zoomIn, zoomOut, resetTransform, centerView } = useControls();\n  const fitImageMap = useCallback(() => centerView(1.8, 180, 'easeOut'), [centerView]);\n\n  useEffect(() => {\n    onResetTransformReady(isImageMap ? fitImageMap : resetTransform);\n  }, [fitImageMap, isImageMap, resetTransform, onResetTransformReady]);",\n    'image map fit control',\n  );\n\n  s = mustReplace(\n    s,\n    /onToggleLock,\n  onResetTransformReady,/\n    "onToggleLock,\n  isImageMap,\n  onResetTransformReady,",\n    'image map fit argument',\n  );\n\n  s = mustReplace(\n    s,\n    /onZoomReset=\{\(\) => resetTransform\(\)\}/,\n    "onZoomReset={() => (isImageMap ? fitImageMap() : resetTransform())}",\n    'image map zoom reset',\n  );\n\n  s = mustReplace(\n    s,\n    /<TransformWrapper\s+initialScale=\{1\}/,\n    "<TransformWrapper\n          initialScale={mapEntityId.startsWith('image.') ? 1.8 : 1}",\n    'image map initial scale',\n  );\n\n  s = mustReplace(s, /const chargerPosition = mapEntity\?\.attributes\?\.charger_position as VacuumPosition \| undefined;/, "const chargerPosition = (mapEntity?.attributes?.charger_position ?? mapEntity?.attributes?.charger) as VacuumPosition | undefined;", 'charger fallback');\n  s = mustReplace(s, /const mapClassName = `vacuum-map\$\{isMapLocked \? ' vacuum-map--locked' : ''\}`;/, "const mapClassName = `vacuum-map${isMapLocked ? ' vacuum-map--locked' : ''}${mapEntityId.startsWith('image.') ? ' vacuum-map--image' : ''}`;", 'image map class');\n  return s;\n});\n\nedit('src/hooks/useVacuumServices.ts', (s) => {
+edit('src/components/VacuumMap/VacuumMap.tsx', (s) => {
+  const wrapperPropsOld = `interface MapControlsWrapperProps {
+  showViewToggle: boolean;
+  showZoomControls: boolean;
+  viewMode: RoomViewMode;
+  onViewToggle: () => void;
+  isMapLocked: boolean;
+  onToggleLock: () => void;
+  onResetTransformReady: (resetFn: () => void) => void;
+}`;
+  const wrapperPropsNew = `interface MapControlsWrapperProps {
+  showViewToggle: boolean;
+  showZoomControls: boolean;
+  viewMode: RoomViewMode;
+  onViewToggle: () => void;
+  isMapLocked: boolean;
+  onToggleLock: () => void;
+  isImageMap: boolean;
+  onResetTransformReady: (resetFn: () => void) => void;
+}`;
+  s = mustReplace(s, wrapperPropsOld, wrapperPropsNew, 'image map fit prop');
+
+  const wrapperBodyOld = `function MapControlsWrapper({
+  showViewToggle,
+  showZoomControls,
+  viewMode,
+  onViewToggle,
+  isMapLocked,
+  onToggleLock,
+  onResetTransformReady,
+}: MapControlsWrapperProps) {
+  const { zoomIn, zoomOut, resetTransform } = useControls();
+
+  // Pass resetTransform to parent via callback in effect
+  useEffect(() => {
+    onResetTransformReady(resetTransform);
+  }, [resetTransform, onResetTransformReady]);
+
+  return (`;
+  const wrapperBodyNew = `function MapControlsWrapper({
+  showViewToggle,
+  showZoomControls,
+  viewMode,
+  onViewToggle,
+  isMapLocked,
+  onToggleLock,
+  isImageMap,
+  onResetTransformReady,
+}: MapControlsWrapperProps) {
+  const { zoomIn, zoomOut, resetTransform, centerView } = useControls();
+  const fitImageMap = useCallback(() => centerView(1.8, 180, 'easeOut'), [centerView]);
+
+  useEffect(() => {
+    onResetTransformReady(isImageMap ? fitImageMap : resetTransform);
+  }, [fitImageMap, isImageMap, resetTransform, onResetTransformReady]);
+
+  return (`;
+  s = mustReplace(s, wrapperBodyOld, wrapperBodyNew, 'image map fit control');
+
+  const wrapperArgsOld = `            isMapLocked={isMapLocked}
+            onToggleLock={handleToggleLock}
+            onResetTransformReady={handleResetTransformReady}`;
+  const wrapperArgsNew = `            isMapLocked={isMapLocked}
+            onToggleLock={handleToggleLock}
+            isImageMap={mapEntityId.startsWith('image.')}
+            onResetTransformReady={handleResetTransformReady}`;
+  s = mustReplace(s, wrapperArgsOld, wrapperArgsNew, 'image map fit argument');
+
+  s = mustReplace(s, /onZoomReset=\{\(\) => resetTransform\(\)\}/, "onZoomReset={() => (isImageMap ? fitImageMap() : resetTransform())}", 'image map zoom reset');
+  s = mustReplace(s, /<TransformWrapper\s+initialScale=\{1\}/, "<TransformWrapper\n          initialScale={mapEntityId.startsWith('image.') ? 1.8 : 1}", 'image map initial scale');
+  s = mustReplace(s, /const chargerPosition = mapEntity\?\.attributes\?\.charger_position as VacuumPosition \| undefined;/, "const chargerPosition = (mapEntity?.attributes?.charger_position ?? mapEntity?.attributes?.charger) as VacuumPosition | undefined;", 'charger fallback');
+  s = mustReplace(s, /const mapClassName = `vacuum-map\$\{isMapLocked \? ' vacuum-map--locked' : ''\}`;/, "const mapClassName = `vacuum-map${isMapLocked ? ' vacuum-map--locked' : ''}${mapEntityId.startsWith('image.') ? ' vacuum-map--image' : ''}`;", 'image map class');
+  return s;
+});
+
+edit('src/hooks/useVacuumServices.ts', (s) => {
   s = mustReplace(
     s,
     /const \{ t \} = useTranslation\(\);/,
