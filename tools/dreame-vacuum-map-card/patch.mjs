@@ -79,7 +79,7 @@ edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
 });
 
 edit('src/components/MapSelector/MapSelector.tsx', (s) => {
-  s = mustReplace(s, /export function MapSelector\(\) \{/, "interface MapSelectorProps {\\n  mapEntityId?: string;\\n}\\n\\nexport function MapSelector({ mapEntityId }: MapSelectorProps) {", 'map selector map entity prop');
+  s = mustReplace(s, /export function MapSelector\(\) \{/, "interface MapSelectorProps {\n  mapEntityId?: string;\n}\n\nexport function MapSelector({ mapEntityId }: MapSelectorProps) {", 'map selector map entity prop');
   s = mustReplace(
     s,
     /const \{ get \} = useDeviceEntities\(\);/,
