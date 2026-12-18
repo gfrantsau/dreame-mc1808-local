@@ -79,19 +79,23 @@ edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
 });
 
 edit('src/components/MapSelector/MapSelector.tsx', (s) => {
+  s = mustReplace(s, /export function MapSelector\(\) \{/, "interface MapSelectorProps {\\n  mapEntityId?: string;\\n}\\n\\nexport function MapSelector({ mapEntityId }: MapSelectorProps) {", 'map selector map entity prop');
   s = mustReplace(
     s,
     /const \{ get \} = useDeviceEntities\(\);/,
-    "const { get, getMap } = useDeviceEntities();",
+    "const { get } = useDeviceEntities();",
     'map selector device entities'
   );
   s = mustReplace(
     s,
     /const attributes = entity\.attributes;\n\n  const maps = useMemo\(\(\) => \(attributes\.maps as MapInfo\[\] \| undefined\) \?\? \[\], \[attributes\.maps\]\);/,
     `const attributes = entity.attributes;
-  const mapEntityId = getMap();
   const mapEntity = mapEntityId ? hass.states[mapEntityId] : undefined;
-  const mapEntityName = typeof mapEntity?.attributes?.map_name === 'string' ? mapEntity.attributes.map_name : undefined;
+  const mapEntityName = typeof mapEntity?.attributes?.map_name === 'string' && mapEntity.attributes.map_name
+    ? mapEntity.attributes.map_name
+    : typeof mapEntity?.attributes?.friendly_name === 'string'
+      ? mapEntity.attributes.friendly_name
+      : undefined;
 
   const maps = useMemo(() => (attributes.maps as MapInfo[] | undefined) ?? [], [attributes.maps]);`,
     'MC1808 map name source'
@@ -99,7 +103,7 @@ edit('src/components/MapSelector/MapSelector.tsx', (s) => {
   s = mustReplace(
     s,
     /const selectedMapName = selectedMap\?\.custom_name \|\| selectedMap\?\.name \|\| t\('map_selector\.unknown'\);/,
-    `const selectedMapName = selectedMap?.custom_name || selectedMap?.name || mapEntityName || t('map_selector.unknown');`,
+    `const selectedMapName = selectedMap?.custom_name || selectedMap?.name || mapEntityName || 'Map';`,
     'MC1808 selected map name'
   );
   s = mustReplace(
@@ -124,9 +128,10 @@ edit('src/components/MapSelector/MapSelector.tsx', (s) => {
   return s;
 });
 
-edit('src/components/DreameVacuumCard/DreameVacuumCard.tsx', (s) =>
-  mustReplace(s, /deviceEntities\.get\('camera', 'map'\)/, 'deviceEntities.getMap()', 'card map lookup')
-);
+edit('src/components/DreameVacuumCard/DreameVacuumCard.tsx', (s) => {
+  s = mustReplace(s, /deviceEntities\.get\('camera', 'map'\)/, 'deviceEntities.getMap()', 'card map lookup');
+  return mustReplace(s, /<MapSelector \/>/, '<MapSelector mapEntityId={mapEntityId} />', 'map selector map entity prop');
+});
 
 edit('src/components/CleaningModeModal/CustomizeMode.tsx', (s) => {
   s = mustReplace(s, /const \{ get \} = useDeviceEntities\(\);/, 'const { getMap } = useDeviceEntities();', 'customize device entities');
@@ -155,14 +160,11 @@ edit('src/utils/roomParser.ts', (s) => {
   );
 });
 
-edit('src/components/VacuumMap/VacuumMap.tsx', (s) =>
-  mustReplace(
-    s,
-    /const chargerPosition = mapEntity\?\.attributes\?\.charger_position as VacuumPosition \| undefined;/,
-    "const chargerPosition = (mapEntity?.attributes?.charger_position ?? mapEntity?.attributes?.charger) as VacuumPosition | undefined;",
-    'charger fallback'
-  )
-);
+edit('src/components/VacuumMap/VacuumMap.tsx', (s) => {
+  s = mustReplace(s, /const chargerPosition = mapEntity\?\.attributes\?\.charger_position as VacuumPosition \| undefined;/, "const chargerPosition = (mapEntity?.attributes?.charger_position ?? mapEntity?.attributes?.charger) as VacuumPosition | undefined;", 'charger fallback');
+  s = mustReplace(s, /const mapClassName = `vacuum-map\$\{isMapLocked \? ' vacuum-map--locked' : ''\}`;/, "const mapClassName = `vacuum-map${isMapLocked ? ' vacuum-map--locked' : ''}${mapEntityId.startsWith('image.') ? ' vacuum-map--image' : ''}`;", 'image map class');
+  return s;
+});
 
 edit('src/hooks/useVacuumServices.ts', (s) => {
   s = mustReplace(
@@ -201,6 +203,14 @@ edit('src/hooks/useVacuumServices.ts', (s) => {
   );
 
   return s;
+});
+
+
+edit('src/components/VacuumMap/VacuumMap.scss', (s) => {
+  const marker = "  &__image {\n";
+  if (!s.includes(marker)) throw new Error('Pattern not found: image styles');
+  const addition = "  &--image {\n    & .vacuum-map__content {\n      width: fit-content;\n      max-width: 100%;\n      height: auto;\n    }\n\n    & .vacuum-map__image {\n      width: auto;\n      max-width: 100%;\n      height: auto;\n    }\n  }\n\n";
+  return s.replace(marker, addition + marker);
 });
 
 console.log('MC1808 image-map adapter patch applied.');
