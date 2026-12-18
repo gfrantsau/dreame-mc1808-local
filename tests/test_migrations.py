@@ -1,13 +1,14 @@
 """Behavioral tests for the config-entry and registry migrations."""
 import asyncio
-import importlib
+import importlib.util
 import sys
 import types
 
-from conftest import _mod
+from conftest import ROOT, _mod
 
 
 def _load_pkg():
+    """Load the real package initializer with only the runtime dependencies stubbed."""
     class _DUC:
         def __init__(self, *a, **k):
             self.data = None
@@ -24,14 +25,40 @@ def _load_pkg():
 
     _mod("homeassistant.helpers.entity", DeviceInfo=dict)
     _mod("homeassistant.helpers.event", async_track_time_interval=lambda *a, **k: (lambda: None))
-    _mod("homeassistant.helpers.update_coordinator",
-         DataUpdateCoordinator=_DUC, UpdateFailed=Exception, CoordinatorEntity=_CE)
-    _mod("homeassistant.helpers.entity_registry", async_get=lambda hass: hass.er,
-         async_entries_for_config_entry=lambda reg, eid: reg.entities)
+    _mod(
+        "homeassistant.helpers.update_coordinator",
+        DataUpdateCoordinator=_DUC,
+        UpdateFailed=Exception,
+        CoordinatorEntity=_CE,
+    )
+    _mod(
+        "homeassistant.helpers.entity_registry",
+        async_get=lambda hass: hass.er,
+        async_entries_for_config_entry=lambda reg, eid: reg.entities,
+    )
     _mod("homeassistant.helpers.device_registry", async_get=lambda hass: hass.dr)
+    _mod("homeassistant.exceptions", ConfigEntryNotReady=RuntimeError)
+
+    # The migration helpers live in __init__.py. Keep their imports lightweight so
+    # these tests exercise the real package code without loading the full platforms.
+    client = types.ModuleType("dreame_mc1808.client")
+    client.Mc1808Client = object
+    coordinator = types.ModuleType("dreame_mc1808.coordinator")
+    coordinator.Mc1808Coordinator = object
+    sys.modules["dreame_mc1808.client"] = client
+    sys.modules["dreame_mc1808.coordinator"] = coordinator
     sys.modules.pop("dreame_mc1808", None)
-    sys.modules.pop("dreame_mc1808.coordinator", None)
-    return importlib.import_module("dreame_mc1808")
+
+    spec = importlib.util.spec_from_file_location(
+        "dreame_mc1808",
+        ROOT / "__init__.py",
+        submodule_search_locations=[str(ROOT)],
+    )
+    assert spec and spec.loader
+    pkg = importlib.util.module_from_spec(spec)
+    sys.modules["dreame_mc1808"] = pkg
+    spec.loader.exec_module(pkg)
+    return pkg
 
 
 class _CE:
