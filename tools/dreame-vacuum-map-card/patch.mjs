@@ -79,6 +79,8 @@ edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
 });
 
 edit('src/components/MapSelector/MapSelector.tsx', (s) => {
+  s = mustReplace(s, /import \{ useTranslation, getEntityState \} from '@\/hooks';/, "import { getEntityState } from '@/hooks';", 'map selector unused translation import');
+  s = mustReplace(s, /  const \{ t \} = useTranslation\(\);\n/, '', 'map selector unused translation hook');
   s = mustReplace(s, /export function MapSelector\(\) \{/, "interface MapSelectorProps {\n  mapEntityId?: string;\n}\n\nexport function MapSelector({ mapEntityId }: MapSelectorProps) {", 'map selector map entity prop');
   s = mustReplace(
     s,
