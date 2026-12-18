@@ -4,3 +4,4 @@ yarl>=1.9
 voluptuous>=0.14
 pycryptodome>=3.20
 PyYAML>=6
+Pillow>=10
