@@ -18,6 +18,51 @@ function mustReplace(text, pattern, replacement, label) {
   return after;
 }
 
+
+edit('src/hooks/useVacuumEntityIds.ts', (s) => {
+  s = mustReplace(
+    s,
+    "import { useMemo } from 'react';\nimport { CARD_COMPANION_ENTITIES } from '@/config/entity-ui-mapping';\nimport { useDeviceEntities } from '@/contexts/useVacuumCard';",
+    "import { useMemo } from 'react';\nimport { CARD_COMPANION_ENTITIES } from '@/config/entity-ui-mapping';\nimport { useDeviceEntities, useEntity, useHass, useConfig } from '@/contexts';",
+    'MC1808 companion imports'
+  );
+
+  return mustReplace(
+    s,
+    /export function useVacuumEntityIds\(\): VacuumEntityIds \{[\s\S]*?\n\}/,
+    "export function useVacuumEntityIds(): VacuumEntityIds {\n" +
+      "  const { get } = useDeviceEntities();\n" +
+      "  const entity = useEntity();\n" +
+      "  const hass = useHass();\n" +
+      "  const config = useConfig();\n\n" +
+      "  return useMemo(() => {\n" +
+      "    const ids: VacuumEntityIds = {};\n" +
+      "    for (const [name, { platform, key }] of Object.entries(CARD_COMPANION_ENTITIES)) {\n" +
+      "      ids[name as CardCompanionName] = get(platform, key);\n" +
+      "    }\n\n" +
+      "    const isMc1808 = entity.attributes.model === 'dreame.vacuum.mc1808' || config.entity.includes('dreame_mc1808');\n" +
+      "    if (!isMc1808) return ids;\n\n" +
+      "    const prefix = config.entity.replace(/^vacuum\\\\./, '');\n" +
+      "    const pick = (domain: string, suffixes: string[]): string | undefined => {\n" +
+      "      for (const suffix of suffixes) {\n" +
+      "        const candidate = domain + '.' + prefix + suffix;\n" +
+      "        if (hass.states[candidate]) return candidate;\n" +
+      "      }\n" +
+      "      return undefined;\n" +
+      "    };\n\n" +
+      "    ids.cleaningMode = pick('select', ['_cleaning_mode']) ?? ids.cleaningMode;\n" +
+      "    ids.waterVolume = pick('select', ['_water_level']) ?? ids.waterVolume;\n" +
+      "    ids.volume = pick('number', ['_volume']) ?? ids.volume;\n" +
+      "    ids.dnd = pick('switch', ['_do_not_disturb', '_dnd']) ?? ids.dnd;\n" +
+      "    ids.dndStart = pick('time', ['_dnd_start_time', '_dnd_start']) ?? ids.dndStart;\n" +
+      "    ids.dndEnd = pick('time', ['_dnd_stop_time', '_dnd_end']) ?? ids.dndEnd;\n" +
+      "    return ids;\n" +
+      "  }, [get, entity.attributes.model, config.entity, hass.states]);\n" +
+      "}",
+    'MC1808 direct companion entity resolution'
+  );
+});
+
 edit('src/utils/typeGuards.ts', (s) => {
   s = mustReplace(
     s,
@@ -66,27 +111,16 @@ edit('src/utils/deviceEntities.ts', (s) => {
 edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
   s = mustReplace(
     s,
-    /export interface DeviceEntities \{[\s\S]*?get: \(domain: string, translationKey: string\) => string \| undefined;\n/,
-    `export interface DeviceEntities {
-  status: 'loading' | 'ready' | 'error';
-  get: (domain: string, translationKey: string) => string | undefined;
-  getMap: () => string | undefined;
-`,
-    'MC1808 getMap API'
+    /export interface DeviceEntities \{\s*status: 'loading' \| 'ready' \| 'error';\s*get: \(domain: string, translationKey: string\) => string \| undefined;\s*getRoom:/,
+    "export interface DeviceEntities {\n  status: 'loading' | 'ready' | 'error';\n  get: (domain: string, translationKey: string) => string | undefined;\n  getMap: () => string | undefined;\n  getRoom:",
+    'device entities API'
   );
-  s = mustReplace(
+  return mustReplace(
     s,
-    /return useMemo\(\(\) => \{\n    const ready = status === 'ready';\n    return \{\n      status,\n      get: \(domain, translationKey\) =>\n        ready \? index\.entities\.get\(entityLookupKey\(domain, translationKey\)\) : undefined,/,
-    `return useMemo(() => {
-    const ready = status === 'ready';
-    return {
-      status,
-      get: (domain, translationKey) =>
-        ready ? index.entities.get(entityLookupKey(domain, translationKey)) : undefined,
-      getMap: () => (ready ? index.mapEntityId : undefined),`,
-    'MC1808 getMap implementation'
+    /return \{\s*status,\s*get: \(domain, translationKey\) =>\s*ready \? index\.entities\.get\(entityLookupKey\(domain, translationKey\)\) : undefined,\s*getRoom:/,
+    "return {\n      status,\n      get: (domain, translationKey) =>\n        ready ? index.entities.get(entityLookupKey(domain, translationKey)) : undefined,\n      getMap: () => (ready ? index.mapEntityId : undefined),\n      getRoom:",
+    'getMap implementation'
   );
-  return s;
 });
 
 edit('src/components/MapSelector/MapSelector.tsx', (s) => {
@@ -167,9 +201,98 @@ edit('src/utils/roomParser.ts', (s) => {
   );
 });
 
+
 edit('src/components/VacuumMap/VacuumMap.tsx', (s) => {
-  s = mustReplace(s, /const chargerPosition = mapEntity\?\.attributes\?\.charger_position as VacuumPosition \| undefined;/, "const chargerPosition = (mapEntity?.attributes?.charger_position ?? mapEntity?.attributes?.charger) as VacuumPosition | undefined;", 'charger fallback');
-  s = mustReplace(s, /const mapClassName = `vacuum-map\$\{isMapLocked \? ' vacuum-map--locked' : ''\}`;/, "const mapClassName = `vacuum-map${isMapLocked ? ' vacuum-map--locked' : ''}${mapEntityId.startsWith('image.') ? ' vacuum-map--image' : ''}`;", 'image map class');
+  s = mustReplace(
+    s,
+    /function measurePicture\(img: HTMLImageElement\): PictureRect \| null \{[\s\S]*?\n\}/,
+    "function measurePicture(img: HTMLImageElement): PictureRect | null {\n" +
+      "  const rect = containedRect(img.offsetWidth, img.offsetHeight, img.naturalWidth, img.naturalHeight);\n" +
+      "  return rect && { ...rect, left: img.offsetLeft + rect.left, top: img.offsetTop + rect.top };\n" +
+      "}\n\n" +
+      "interface ImageCrop { left: number; top: number; width: number; height: number; }\n\n" +
+      "function detectImageCrop(img: HTMLImageElement): ImageCrop | null {\n" +
+      "  const width = img.naturalWidth;\n" +
+      "  const height = img.naturalHeight;\n" +
+      "  if (!width || !height) return null;\n" +
+      "  try {\n" +
+      "    const canvas = document.createElement('canvas');\n" +
+      "    canvas.width = width;\n" +
+      "    canvas.height = height;\n" +
+      "    const context = canvas.getContext('2d', { willReadFrequently: true });\n" +
+      "    if (!context) return null;\n" +
+      "    context.drawImage(img, 0, 0);\n" +
+      "    const data = context.getImageData(0, 0, width, height).data;\n" +
+      "    const sample = Math.max(4, Math.min(20, Math.floor(Math.min(width, height) / 40)));\n" +
+      "    const corners = [[0,0],[Math.max(0,width-sample),0],[0,Math.max(0,height-sample)],[Math.max(0,width-sample),Math.max(0,height-sample)]];\n" +
+      "    let bg = { r: 0, g: 0, b: 0 };\n" +
+      "    let bestVariance = Number.POSITIVE_INFINITY;\n" +
+      "    for (const [cx, cy] of corners) {\n" +
+      "      const values: number[] = [];\n" +
+      "      let sumR = 0, sumG = 0, sumB = 0;\n" +
+      "      for (let y = cy; y < Math.min(height, cy + sample); y += 1) {\n" +
+      "        for (let x = cx; x < Math.min(width, cx + sample); x += 1) {\n" +
+      "          const i = (y * width + x) * 4;\n" +
+      "          if (data[i + 3] < 8) continue;\n" +
+      "          values.push(0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]);\n" +
+      "          sumR += data[i]; sumG += data[i + 1]; sumB += data[i + 2];\n" +
+      "        }\n" +
+      "      }\n" +
+      "      if (!values.length) continue;\n" +
+      "      const mean = values.reduce((a,b) => a + b, 0) / values.length;\n" +
+      "      const variance = values.reduce((a,v) => a + (v - mean) ** 2, 0) / values.length;\n" +
+      "      if (variance < bestVariance) {\n" +
+      "        bestVariance = variance;\n" +
+      "        bg = { r: Math.round(sumR / values.length), g: Math.round(sumG / values.length), b: Math.round(sumB / values.length) };\n" +
+      "      }\n" +
+      "    }\n" +
+      "    const step = Math.max(1, Math.floor(Math.max(width, height) / 700));\n" +
+      "    const threshold = 30;\n" +
+      "    let minX = width, minY = height, maxX = -1, maxY = -1;\n" +
+      "    for (let y = 0; y < height; y += step) {\n" +
+      "      for (let x = 0; x < width; x += step) {\n" +
+      "        const i = (y * width + x) * 4;\n" +
+      "        if (data[i + 3] < 8) continue;\n" +
+      "        const distance = Math.abs(data[i] - bg.r) + Math.abs(data[i + 1] - bg.g) + Math.abs(data[i + 2] - bg.b);\n" +
+      "        if (distance <= threshold) continue;\n" +
+      "        minX = Math.min(minX, x); minY = Math.min(minY, y); maxX = Math.max(maxX, x); maxY = Math.max(maxY, y);\n" +
+      "      }\n" +
+      "    }\n" +
+      "    if (maxX < minX || maxY < minY) return null;\n" +
+      "    const mapWidth = maxX - minX + 1;\n" +
+      "    const mapHeight = maxY - minY + 1;\n" +
+      "    const padding = Math.max(8, Math.round(Math.max(mapWidth, mapHeight) * 0.025));\n" +
+      "    const left = Math.max(0, minX - padding);\n" +
+      "    const top = Math.max(0, minY - padding);\n" +
+      "    const right = Math.min(width, maxX + padding + 1);\n" +
+      "    const bottom = Math.min(height, maxY + padding + 1);\n" +
+      "    return { left, top, width: right - left, height: bottom - top };\n" +
+      "  } catch { return null; }\n" +
+      "}",
+    'MC1808 crop helper'
+  );
+
+  s = mustReplace(
+    s,
+    /const mapUrl = typeof entityPicture === 'string' \? entityPicture : undefined;/,
+    "const mapUrl = typeof entityPicture === 'string' ? entityPicture : undefined;\n  const [croppedMapUrl, setCroppedMapUrl] = useState<string | null>(null);\n\n  useEffect(() => {\n    setCroppedMapUrl(null);\n  }, [mapUrl]);",
+    'MC1808 crop state'
+  );
+
+  s = mustReplace(
+    s,
+    /const handleImageLoad = useCallback\([\s\S]*?\n  \}, \[mapUrl, onImageDimensionsChange\]\);/,
+    "const handleImageLoad = useCallback(\n    (e: React.SyntheticEvent<HTMLImageElement>) => {\n      const img = e.currentTarget;\n      if (!mapUrl || !img.naturalWidth || !img.naturalHeight) return;\n\n      if (mapEntityId.startsWith('image.') && croppedMapUrl === null) {\n        const crop = detectImageCrop(img);\n        if (crop && (crop.left > 0 || crop.top > 0 || crop.width < img.naturalWidth || crop.height < img.naturalHeight)) {\n          try {\n            const canvas = document.createElement('canvas');\n            canvas.width = crop.width;\n            canvas.height = crop.height;\n            const context = canvas.getContext('2d');\n            if (context) {\n              context.drawImage(img, crop.left, crop.top, crop.width, crop.height, 0, 0, crop.width, crop.height);\n              setCroppedMapUrl(canvas.toDataURL('image/png'));\n              return;\n            }\n          } catch {\n            // Fall back to the original HA image if canvas extraction is blocked.\n          }\n        }\n      }\n\n      setImageDimensions({ width: img.naturalWidth, height: img.naturalHeight });\n      setPictureFrame(measurePicture(img));\n      onImageDimensionsChange?.(img.naturalWidth, img.naturalHeight, mapUrl);\n    },\n    [croppedMapUrl, mapEntityId, mapUrl, onImageDimensionsChange]\n  );",
+    'MC1808 crop on image load'
+  );
+
+  s = mustReplace(
+    s,
+    /src=\{hass\.hassUrl\(mapUrl\)\}/,
+    "src={croppedMapUrl ?? hass.hassUrl(mapUrl)}",
+    'MC1808 crop image source'
+  );
+
   return s;
 });
 
@@ -212,6 +335,13 @@ edit('src/hooks/useVacuumServices.ts', (s) => {
   return s;
 });
 
+
+edit('src/components/VacuumMap/VacuumMap.scss', (s) => {
+  const marker = "  &__image {\n";
+  if (!s.includes(marker)) throw new Error('Pattern not found: image styles');
+  const addition = "  &--image {\n    & .vacuum-map__content {\n      width: fit-content;\n      max-width: 100%;\n      height: auto;\n    }\n\n    & .vacuum-map__image {\n      width: auto;\n      max-width: 100%;\n      height: auto;\n    }\n  }\n\n";
+  return s.replace(marker, addition + marker);
+});
 
 console.log('MC1808 image-map adapter patch applied.');
 
