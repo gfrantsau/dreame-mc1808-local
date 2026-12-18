@@ -66,16 +66,28 @@ edit('src/utils/deviceEntities.ts', (s) => {
 edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
   s = mustReplace(
     s,
-    /export interface DeviceEntities \{\s*status: 'loading' \| 'ready' \| 'error';\s*get: \(domain: string, translationKey: string\) => string \| undefined;\s*getRoom:/,
-    "export interface DeviceEntities {\n  status: 'loading' | 'ready' | 'error';\n  get: (domain: string, translationKey: string) => string | undefined;\n  getMap: () => string | undefined;\n  getRoom:",
-    'device entities API'
+    /const entries = await currentHass\.callWS<EntityRegistryEntry\[\]>\(\{ type: 'config\/entity_registry\/list' \}\);/,
+    `const entries = await currentHass.callWS<EntityRegistryEntry[]>({ type: 'config/entity_registry/list' });
+        const normalizedEntries = currentHass.states[vacuumEntityId]?.attributes?.model === 'dreame.vacuum.mc1808' ||
+          vacuumEntityId.includes('dreame_mc1808')
+          ? entries.map((entry) => {
+              if (entry.translation_key) return entry;
+              const entityId = entry.entity_id;
+              const aliases: Array<[string, string, string]> = [
+                ['select.', '_cleaning_mode', 'cleaning_mode'],
+                ['select.', '_water_level', 'water_volume'],
+                ['number.', '_volume', 'volume'],
+                ['switch.', '_dnd', 'dnd'],
+                ['switch.', '_save_map_mode', 'map_saving'],
+                ['switch.', '_save_map_status', 'map_saving'],
+              ];
+              const alias = aliases.find(([domain, suffix]) => entityId.startsWith(domain) && entityId.endsWith(suffix));
+              return alias ? { ...entry, translation_key: alias[2] } : entry;
+            })
+          : entries;`,
+    'MC1808 entity aliases'
   );
-  return mustReplace(
-    s,
-    /return \{\s*status,\s*get: \(domain, translationKey\) =>\s*ready \? index\.entities\.get\(entityLookupKey\(domain, translationKey\)\) : undefined,\s*getRoom:/,
-    "return {\n      status,\n      get: (domain, translationKey) =>\n        ready ? index.entities.get(entityLookupKey(domain, translationKey)) : undefined,\n      getMap: () => (ready ? index.mapEntityId : undefined),\n      getRoom:",
-    'getMap implementation'
-  );
+  return mustReplace(s, /setIndex\(indexDeviceEntities\(entries, vacuum\.device_id, curatedCompanionKeys\(\)\)\);/, 'setIndex(indexDeviceEntities(normalizedEntries, vacuum.device_id, curatedCompanionKeys()));', 'use normalized MC1808 entities');
 });
 
 edit('src/components/MapSelector/MapSelector.tsx', (s) => {
@@ -157,75 +169,6 @@ edit('src/utils/roomParser.ts', (s) => {
 });
 
 edit('src/components/VacuumMap/VacuumMap.tsx', (s) => {
-  const wrapperPropsOld = `interface MapControlsWrapperProps {
-  showViewToggle: boolean;
-  showZoomControls: boolean;
-  viewMode: RoomViewMode;
-  onViewToggle: () => void;
-  isMapLocked: boolean;
-  onToggleLock: () => void;
-  onResetTransformReady: (resetFn: () => void) => void;
-}`;
-  const wrapperPropsNew = `interface MapControlsWrapperProps {
-  showViewToggle: boolean;
-  showZoomControls: boolean;
-  viewMode: RoomViewMode;
-  onViewToggle: () => void;
-  isMapLocked: boolean;
-  onToggleLock: () => void;
-  isImageMap: boolean;
-  onResetTransformReady: (resetFn: () => void) => void;
-}`;
-  s = mustReplace(s, wrapperPropsOld, wrapperPropsNew, 'image map fit prop');
-
-  const wrapperBodyOld = `function MapControlsWrapper({
-  showViewToggle,
-  showZoomControls,
-  viewMode,
-  onViewToggle,
-  isMapLocked,
-  onToggleLock,
-  onResetTransformReady,
-}: MapControlsWrapperProps) {
-  const { zoomIn, zoomOut, resetTransform } = useControls();
-
-  // Pass resetTransform to parent via callback in effect
-  useEffect(() => {
-    onResetTransformReady(resetTransform);
-  }, [resetTransform, onResetTransformReady]);
-
-  return (`;
-  const wrapperBodyNew = `function MapControlsWrapper({
-  showViewToggle,
-  showZoomControls,
-  viewMode,
-  onViewToggle,
-  isMapLocked,
-  onToggleLock,
-  isImageMap,
-  onResetTransformReady,
-}: MapControlsWrapperProps) {
-  const { zoomIn, zoomOut, resetTransform, centerView } = useControls();
-  const fitImageMap = useCallback(() => centerView(1.8, 180, 'easeOut'), [centerView]);
-
-  useEffect(() => {
-    onResetTransformReady(isImageMap ? fitImageMap : resetTransform);
-  }, [fitImageMap, isImageMap, resetTransform, onResetTransformReady]);
-
-  return (`;
-  s = mustReplace(s, wrapperBodyOld, wrapperBodyNew, 'image map fit control');
-
-  const wrapperArgsOld = `            isMapLocked={isMapLocked}
-            onToggleLock={handleToggleLock}
-            onResetTransformReady={handleResetTransformReady}`;
-  const wrapperArgsNew = `            isMapLocked={isMapLocked}
-            onToggleLock={handleToggleLock}
-            isImageMap={mapEntityId.startsWith('image.')}
-            onResetTransformReady={handleResetTransformReady}`;
-  s = mustReplace(s, wrapperArgsOld, wrapperArgsNew, 'image map fit argument');
-
-  s = mustReplace(s, /onZoomReset=\{\(\) => resetTransform\(\)\}/, "onZoomReset={() => (isImageMap ? fitImageMap() : resetTransform())}", 'image map zoom reset');
-  s = mustReplace(s, /<TransformWrapper\s+initialScale=\{1\}/, "<TransformWrapper\n          initialScale={mapEntityId.startsWith('image.') ? 1.8 : 1}", 'image map initial scale');
   s = mustReplace(s, /const chargerPosition = mapEntity\?\.attributes\?\.charger_position as VacuumPosition \| undefined;/, "const chargerPosition = (mapEntity?.attributes?.charger_position ?? mapEntity?.attributes?.charger) as VacuumPosition | undefined;", 'charger fallback');
   s = mustReplace(s, /const mapClassName = `vacuum-map\$\{isMapLocked \? ' vacuum-map--locked' : ''\}`;/, "const mapClassName = `vacuum-map${isMapLocked ? ' vacuum-map--locked' : ''}${mapEntityId.startsWith('image.') ? ' vacuum-map--image' : ''}`;", 'image map class');
   return s;
@@ -274,7 +217,7 @@ edit('src/hooks/useVacuumServices.ts', (s) => {
 edit('src/components/VacuumMap/VacuumMap.scss', (s) => {
   const marker = "  &__image {\n";
   if (!s.includes(marker)) throw new Error('Pattern not found: image styles');
-  const addition = "  &--image {\n    & .vacuum-map__content {\n      width: fit-content;\n      max-width: 100%;\n      height: auto;\n    }\n\n    & .vacuum-map__image {\n      width: auto;\n      max-width: 100%;\n      height: auto;\n    }\n  }\n\n";
+  const addition = "  &--image {\n    & .vacuum-map__content {\n      width: 100%;\n      height: 100%;\n    }\n\n    & .vacuum-map__image {\n      width: 100%;\n      height: 100%;\n      max-width: 100%;\n      max-height: 100%;\n      object-fit: contain;\n    }\n  }\n\n";
   return s.replace(marker, addition + marker);
 });
 
