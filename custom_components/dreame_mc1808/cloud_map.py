@@ -31,7 +31,7 @@ class MapSnapshot:
 
 
 class DirectDreameMap:
-    """Direct Xiaomi Cloud map transport + Dreame parser + persistent cache."""
+    """Direct Xiaomi Cloud map transport + Dreame parser + persistent cache with tight map rendering."""
 
     def __init__(
         self,
