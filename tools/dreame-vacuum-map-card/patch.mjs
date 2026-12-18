@@ -208,3 +208,4 @@ edit('src/components/VacuumMap/VacuumMap.scss', (s) => {
 });
 
 console.log('MC1808 image-map adapter patch applied.');
+
