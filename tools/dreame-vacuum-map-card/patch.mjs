@@ -82,12 +82,6 @@ edit('src/components/MapSelector/MapSelector.tsx', (s) => {
   s = mustReplace(s, /export function MapSelector\(\) \{/, "interface MapSelectorProps {\n  mapEntityId?: string;\n}\n\nexport function MapSelector({ mapEntityId }: MapSelectorProps) {", 'map selector map entity prop');
   s = mustReplace(
     s,
-    /const \{ get \} = useDeviceEntities\(\);/,
-    "const { get } = useDeviceEntities();",
-    'map selector device entities'
-  );
-  s = mustReplace(
-    s,
     /const attributes = entity\.attributes;\n\n  const maps = useMemo\(\(\) => \(attributes\.maps as MapInfo\[\] \| undefined\) \?\? \[\], \[attributes\.maps\]\);/,
     `const attributes = entity.attributes;
   const mapEntity = mapEntityId ? hass.states[mapEntityId] : undefined;
