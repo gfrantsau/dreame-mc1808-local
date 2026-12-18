@@ -4,6 +4,8 @@ import base64
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from io import BytesIO
+
+from PIL import ImageChops, Image
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -25,6 +27,7 @@ class MapSnapshot:
     vacuum_position: dict[str, Any] | None
     charger: dict[str, Any] | None
     map_name: str | None
+    calibration_points: list[dict[str, dict[str, float | int]]]
 
 
 class DirectDreameMap:
@@ -64,6 +67,7 @@ class DirectDreameMap:
                 vacuum_position=cached.get("vacuum_position"),
                 charger=cached.get("charger"),
                 map_name=cached.get("map_name"),
+                calibration_points=cached.get("calibration_points", []),
             )
         except Exception:
             self.snapshot = None
@@ -94,6 +98,7 @@ class DirectDreameMap:
                 "vacuum_position": snapshot.vacuum_position,
                 "charger": snapshot.charger,
                 "map_name": snapshot.map_name,
+                "calibration_points": snapshot.calibration_points,
             }
         )
         return snapshot
@@ -133,10 +138,47 @@ class DirectDreameMap:
         )
         unpacked = parser.unpack_map(raw, enc_key=None)
         parsed = parser.parse(unpacked)
-        image = parsed.image.data
+        image = parsed.image.data.convert("RGBA")
+
+        # The Dreame parser returns a full canvas whose MAP_OUTSIDE color may
+        # occupy most of the image. Crop that empty canvas here once, so every
+        # Home Assistant image consumer receives a tight map image.
+        outside = ColorsPalette().get_color(__import__("vacuum_map_parser_base.config.color", fromlist=["SupportedColor"]).SupportedColor.MAP_OUTSIDE)
+        if len(outside) == 3:
+            outside = (*outside, 255)
+        background = Image.new("RGBA", image.size, tuple(outside))
+        diff = ImageChops.difference(image, background)
+        bbox = diff.getbbox()
+        crop_left = crop_top = 0
+
+        if bbox:
+            pad = max(8, int(max(bbox[2] - bbox[0], bbox[3] - bbox[1]) * 0.02))
+            crop_left = max(0, bbox[0] - pad)
+            crop_top = max(0, bbox[1] - pad)
+            crop_right = min(image.width, bbox[2] + pad)
+            crop_bottom = min(image.height, bbox[3] + pad)
+            image = image.crop((crop_left, crop_top, crop_right, crop_bottom))
+
         with BytesIO() as buffer:
             image.save(buffer, format="PNG")
             image_bytes = buffer.getvalue()
+
+        calibration_points: list[dict[str, dict[str, float | int]]] = []
+        try:
+            raw_calibration = parsed.calibration() or []
+            for point in raw_calibration:
+                calibration_points.append({
+                    "vacuum": {
+                        "x": point["vacuum"]["x"],
+                        "y": point["vacuum"]["y"],
+                    },
+                    "map": {
+                        "x": point["map"]["x"] - crop_left,
+                        "y": point["map"]["y"] - crop_top,
+                    },
+                })
+        except Exception:
+            calibration_points = []
 
         rooms: list[dict[str, Any]] = []
         for key, room in (getattr(parsed, "rooms", {}) or {}).items():
@@ -154,6 +196,7 @@ class DirectDreameMap:
             vacuum_position=self._jsonable(getattr(parsed, "vacuum_position", None)),
             charger=self._jsonable(getattr(parsed, "charger", None)),
             map_name=getattr(parsed, "map_name", "0"),
+            calibration_points=calibration_points,
         )
 
     @staticmethod
