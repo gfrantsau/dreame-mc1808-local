@@ -55,6 +55,10 @@ class DirectDreameMap:
         if not isinstance(cached, dict):
             return
         try:
+            calibration_points = cached.get("calibration_points")
+            if not isinstance(calibration_points, list) or not calibration_points:
+                # The cache predates the tight-image/calibration format. Force a fresh map fetch.
+                return
             raw = base64.b64decode(cached["raw_map"])
             image = base64.b64decode(cached["image"])
             fetched_at = datetime.fromisoformat(cached["fetched_at"])
@@ -67,7 +71,7 @@ class DirectDreameMap:
                 vacuum_position=cached.get("vacuum_position"),
                 charger=cached.get("charger"),
                 map_name=cached.get("map_name"),
-                calibration_points=cached.get("calibration_points", []),
+                calibration_points=calibration_points,
             )
         except Exception:
             self.snapshot = None
