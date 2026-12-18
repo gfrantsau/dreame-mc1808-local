@@ -56,6 +56,12 @@ edit('src/utils/deviceEntities.ts', (s) => {
   );
   s = mustReplace(
     s,
+    /const extras: DiscoveredEntity\[\] = \[\];/,
+    "const extras: DiscoveredEntity[] = [];\n\n  const mapEntityId = entries\n    .filter((entry) => {\n      if (entry.device_id !== deviceId || entry.disabled_by) return false;\n      const domain = entry.entity_id.split('.')[0];\n      return domain === 'image' || domain === 'camera';\n    })\n    .map((entry) => {\n      const domain = entry.entity_id.split('.')[0];\n      const idText = entry.entity_id.toLowerCase();\n      const nameText = (entry.translation_key || '').toLowerCase();\n      const isMap = idText.includes('map') || nameText.includes('map');\n      const domainScore = domain === 'image' ? 100 : 0;\n      return { id: entry.entity_id, score: domainScore + (isMap ? 20 : 0) };\n    })\n    .sort((a, b) => b.score - a.score)[0]?.id;",
+    'map entity discovery'
+  );
+  s = mustReplace(
+    s,
     /const entities = new Map<string, string>\(\);\s*const rooms = new Map<string, string>\(\);\s*const extras: DiscoveredEntity\[\] = \[\];/,
     "const entities = new Map<string, string>();\n  const rooms = new Map<string, string>();\n  const extras: DiscoveredEntity[] = [];\n\n  const mapEntityId = entries\n    .filter((entry) => {\n      if (entry.device_id !== deviceId || entry.disabled_by) return false;\n      const domain = entry.entity_id.split('.')[0];\n      return domain === 'image' || domain === 'camera';\n    })\n    .map((entry) => {\n      const domain = entry.entity_id.split('.')[0];\n      const idText = entry.entity_id.toLowerCase();\n      const nameText = (entry.translation_key || '').toLowerCase();\n      const isMap = idText.includes('map') || nameText.includes('map');\n      const domainScore = domain === 'image' ? 100 : 0;\n      return { id: entry.entity_id, score: domainScore + (isMap ? 20 : 0) };\n    })\n    .sort((a, b) => b.score - a.score)[0]?.id;",
     'map entity discovery'
@@ -66,28 +72,27 @@ edit('src/utils/deviceEntities.ts', (s) => {
 edit('src/hooks/useLoadDeviceEntities.ts', (s) => {
   s = mustReplace(
     s,
-    /const entries = await currentHass\.callWS<EntityRegistryEntry\[\]>\(\{ type: 'config\/entity_registry\/list' \}\);/,
-    `const entries = await currentHass.callWS<EntityRegistryEntry[]>({ type: 'config/entity_registry/list' });
-        const normalizedEntries = currentHass.states[vacuumEntityId]?.attributes?.model === 'dreame.vacuum.mc1808' ||
-          vacuumEntityId.includes('dreame_mc1808')
-          ? entries.map((entry) => {
-              if (entry.translation_key) return entry;
-              const entityId = entry.entity_id;
-              const aliases: Array<[string, string, string]> = [
-                ['select.', '_cleaning_mode', 'cleaning_mode'],
-                ['select.', '_water_level', 'water_volume'],
-                ['number.', '_volume', 'volume'],
-                ['switch.', '_dnd', 'dnd'],
-                ['switch.', '_save_map_mode', 'map_saving'],
-                ['switch.', '_save_map_status', 'map_saving'],
-              ];
-              const alias = aliases.find(([domain, suffix]) => entityId.startsWith(domain) && entityId.endsWith(suffix));
-              return alias ? { ...entry, translation_key: alias[2] } : entry;
-            })
-          : entries;`,
-    'MC1808 entity aliases'
+    /export interface DeviceEntities \{[\s\S]*?get: \(domain: string, translationKey: string\) => string \| undefined;\n/,
+    `export interface DeviceEntities {
+  status: 'loading' | 'ready' | 'error';
+  get: (domain: string, translationKey: string) => string | undefined;
+  getMap: () => string | undefined;
+`,
+    'MC1808 getMap API'
   );
-  return mustReplace(s, /setIndex\(indexDeviceEntities\(entries, vacuum\.device_id, curatedCompanionKeys\(\)\)\);/, 'setIndex(indexDeviceEntities(normalizedEntries, vacuum.device_id, curatedCompanionKeys()));', 'use normalized MC1808 entities');
+  s = mustReplace(
+    s,
+    /return useMemo\(\(\) => \{\n    const ready = status === 'ready';\n    return \{\n      status,\n      get: \(domain, translationKey\) =>\n        ready \? index\.entities\.get\(entityLookupKey\(domain, translationKey\)\) : undefined,/,
+    `return useMemo(() => {
+    const ready = status === 'ready';
+    return {
+      status,
+      get: (domain, translationKey) =>
+        ready ? index.entities.get(entityLookupKey(domain, translationKey)) : undefined,
+      getMap: () => (ready ? index.mapEntityId : undefined),`,
+    'MC1808 getMap implementation'
+  );
+  return s;
 });
 
 edit('src/components/MapSelector/MapSelector.tsx', (s) => {
