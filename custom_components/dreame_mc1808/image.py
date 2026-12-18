@@ -74,6 +74,7 @@ class Mc1808MapImage(ImageEntity):
                     "vacuum_position": snapshot.vacuum_position,
                     "charger": snapshot.charger,
                     "map_fetched_at": snapshot.fetched_at.isoformat(),
+                    "calibration_points": snapshot.calibration_points,
                 }
             )
         return attrs
