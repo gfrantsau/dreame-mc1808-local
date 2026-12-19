@@ -126,6 +126,12 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _publish_movement_state(self) -> None:
         self.async_set_updated_data({**(self.data or {}), **self._movement_state()})
 
+    async def async_record_movement_position(self, position: Any) -> bool:
+        changed = await self.direct_map.async_record_movement_position(position)
+        if changed:
+            self._publish_movement_state()
+        return changed
+
     async def async_initialize_map(self) -> None:
         await self.direct_map.async_initialize()
         self._publish_movement_state()
@@ -155,7 +161,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             raise
         self._last_map_fetch = time.monotonic()
         if self._movement_session_active and snapshot.vacuum_position is not None:
-            await self.direct_map.async_record_movement_position(snapshot.vacuum_position)
+            await self.async_record_movement_position(snapshot.vacuum_position)
         data = dict(self.data or {})
         data["map_last_update"] = snapshot.fetched_at.isoformat()
         data.update(self._movement_state())
@@ -255,7 +261,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         snapshot = self.direct_map.snapshot
         if snapshot is not None and snapshot.vacuum_position is not None:
-            await self.direct_map.async_record_movement_position(snapshot.vacuum_position)
+            await self.async_record_movement_position(snapshot.vacuum_position)
         self._movement_session_active = False
         self._publish_movement_state()
 
