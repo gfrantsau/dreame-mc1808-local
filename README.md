@@ -17,7 +17,7 @@ rendered locally. No other map integration is needed.
 - Native `image` entity with the room map plus room list, charger and robot position as attributes.
   The last map is cached, so a Xiaomi outage does not blank the map.
 - Sensors for battery, cleaning statistics, consumables (brushes, filter), faults.
-- Do-not-disturb schedule, volume, voice package, remote control, save-map mode.
+- Do-not-disturb schedule, volume, voice package, remote control, save-map mode, and map regeneration.
 - Robust Xiaomi login: password, **captcha** and **e-mail code**, with a Home Assistant *Re-authenticate* flow.
 
 ## Requirements
