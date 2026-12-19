@@ -166,6 +166,7 @@ def test_fast_map_refresh_records_shared_trail_and_publishes_it(coordinator_modu
     coord, _ = build(coordinator_module, sim)
     coord.data = {"status": 1}
     coord._movement_session_active = True
+    coord._movement_trail_recording_active = True
 
     class Snapshot:
         vacuum_position = {"x": 10, "y": 20}
