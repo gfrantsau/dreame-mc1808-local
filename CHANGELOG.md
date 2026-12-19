@@ -3,6 +3,7 @@
 ## [0.9.14]
 ### Fixed
 - Fixed the Regenerate map button icon so Home Assistant displays the explicit map-path action icon.
+- Regenerate map keeps the MC1808 Fast Mapping action available from the integration while using the corrected icon.
 
 ## [0.9.13]
 ### Fixed
