@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.6]
+### Added
+- Persistent movement trail stored by the integration and exposed through the map image entity so every Lovelace client sees the same route.
+- The trail covers movement from the dock to the selected area, the cleaning path, and the return to the dock.
+- A new cleaning session clears the previous trail; pause/resume preserves it.
+
 ## [0.9.5]
 ### Fixed
 - Added a dedicated 3-second status/charging poll while the robot is cleaning or returning.

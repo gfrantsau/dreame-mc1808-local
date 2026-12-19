@@ -15,7 +15,6 @@ from .cloud_auth import XiaomiCloudClient
 from .const import MODEL
 
 _STORE_VERSION = 2
-_MOVEMENT_TRAIL_MAX_POINTS = 2400
 
 
 @dataclass(slots=True)
@@ -50,8 +49,6 @@ class DirectDreameMap:
         self.store = Store(hass, _STORE_VERSION, f"dreame_mc1808.map_cache.{self.device_id}")
         self.snapshot: MapSnapshot | None = None
         self.last_error: str | None = None
-        self.movement_trail: list[list[int]] = []
-        self.movement_trail_session: str | None = None
 
     async def async_initialize(self) -> None:
         cached = await self.store.async_load()
@@ -76,9 +73,6 @@ class DirectDreameMap:
                 map_name=cached.get("map_name"),
                 calibration_points=calibration_points,
             )
-            self.movement_trail = self._normalize_trail(cached.get("movement_trail"))
-            session = cached.get("movement_trail_session")
-            self.movement_trail_session = str(session) if session else None
         except Exception:
             self.snapshot = None
 
@@ -99,75 +93,19 @@ class DirectDreameMap:
 
         self.snapshot = snapshot
         self.last_error = None
-        await self.async_persist_cache()
+        await self.store.async_save(
+            {
+                "raw_map": base64.b64encode(raw).decode(),
+                "image": base64.b64encode(snapshot.image).decode(),
+                "fetched_at": snapshot.fetched_at.isoformat(),
+                "rooms": snapshot.rooms,
+                "vacuum_position": snapshot.vacuum_position,
+                "charger": snapshot.charger,
+                "map_name": snapshot.map_name,
+                "calibration_points": snapshot.calibration_points,
+            }
+        )
         return snapshot
-
-    async def async_persist_cache(self) -> None:
-        if self.snapshot is None:
-            return
-        await self.store.async_save(self._cache_payload())
-
-    async def async_reset_movement_trail(self) -> None:
-        self.movement_trail = []
-        self.movement_trail_session = datetime.now(timezone.utc).isoformat()
-        await self.async_persist_cache()
-
-    def append_movement_position(self, position: Any) -> bool:
-        if isinstance(position, dict):
-            x = position.get("x")
-            y = position.get("y")
-        elif isinstance(position, (list, tuple)) and len(position) >= 2:
-            x, y = position[0], position[1]
-        else:
-            return False
-        try:
-            point = [int(round(float(x))), int(round(float(y)))]
-        except (TypeError, ValueError):
-            return False
-        if self.movement_trail and self.movement_trail[-1] == point:
-            return False
-        self.movement_trail.append(point)
-        if len(self.movement_trail) > _MOVEMENT_TRAIL_MAX_POINTS:
-            del self.movement_trail[:len(self.movement_trail) - _MOVEMENT_TRAIL_MAX_POINTS]
-        return True
-
-    async def async_record_movement_position(self, position: Any) -> bool:
-        changed = self.append_movement_position(position)
-        if changed:
-            await self.async_persist_cache()
-        return changed
-
-    def _cache_payload(self) -> dict[str, Any]:
-        if self.snapshot is None:
-            return {}
-        return {
-            "raw_map": base64.b64encode(self.snapshot.raw_map).decode(),
-            "image": base64.b64encode(self.snapshot.image).decode(),
-            "fetched_at": self.snapshot.fetched_at.isoformat(),
-            "rooms": self.snapshot.rooms,
-            "vacuum_position": self.snapshot.vacuum_position,
-            "charger": self.snapshot.charger,
-            "map_name": self.snapshot.map_name,
-            "calibration_points": self.snapshot.calibration_points,
-            "movement_trail": self.movement_trail,
-            "movement_trail_session": self.movement_trail_session,
-        }
-
-    @staticmethod
-    def _normalize_trail(value: Any) -> list[list[int]]:
-        if not isinstance(value, list):
-            return []
-        result: list[list[int]] = []
-        for point in value:
-            if not isinstance(point, (list, tuple)) or len(point) < 2:
-                continue
-            try:
-                result.append([int(round(float(point[0]))), int(round(float(point[1])))])
-            except (TypeError, ValueError):
-                continue
-        if len(result) > _MOVEMENT_TRAIL_MAX_POINTS:
-            result = result[-_MOVEMENT_TRAIL_MAX_POINTS:]
-        return result
 
     def _parse_raw_map(self, raw: bytes) -> MapSnapshot:
         from vacuum_map_parser_base.config.color import ColorsPalette, SupportedColor

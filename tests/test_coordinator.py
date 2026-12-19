@@ -154,10 +154,10 @@ def test_fast_map_refresh_records_shared_trail(coordinator_module):
         vacuum_position = {"x": 10, "y": 20}
         fetched_at = types.SimpleNamespace(isoformat=lambda: "2026-12-19T10:00:00+00:00")
 
-    async def fake_refresh(object_name=None):
+    async def fake_direct_refresh(object_name=None):
         coord.direct_map.snapshot = Snapshot()
         return coord.direct_map.snapshot
 
-    coord.async_refresh_map = fake_refresh
-    run(coord._async_fast_map_refresh(None))
+    coord.direct_map.async_refresh = fake_direct_refresh
+    run(coord.async_refresh_map(object_name="user/device/0"))
     assert coord.direct_map.movement_trail[-1] == [10, 20]

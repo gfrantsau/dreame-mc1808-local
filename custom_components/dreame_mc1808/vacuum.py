@@ -88,14 +88,7 @@ class Mc1808Vacuum(Mc1808Entity, StateVacuumEntity):
         # The MC1808's documented working whole-house start is clean.start-clean
         # with work-mode 2. This is also the reference implementation used by
         # the dedicated 1C integration.
-        await self.hass.async_add_executor_job(
-            self.coordinator.client.call_action,
-            SIID_CLEAN,
-            VACUUM_AIID_START,
-            [{"piid": 1, "value": CLEAN_MODE_WHOLE}],
-        )
-        await self.coordinator.async_begin_movement_session()
-        await self.coordinator.async_request_refresh()
+        await self._call(SIID_CLEAN, VACUUM_AIID_START, [{"piid": 1, "value": CLEAN_MODE_WHOLE}])
 
     async def async_pause(self) -> None:
         await self._call(SIID_VACUUM, VACUUM_AIID_PAUSE)
