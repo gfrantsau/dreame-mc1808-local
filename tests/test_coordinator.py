@@ -115,6 +115,7 @@ def test_fast_status_refresh_updates_status_charging_and_battery(coordinator_mod
     assert coord.data["battery"] == 39
     assert coordinator_module.STATUS_PROPERTIES["battery"] == (2, 1)
 
+
 def test_reauth_started_once_and_error_is_not_swallowed(coordinator_module):
     sim = XiaomiSim("2fa")
     coord, entry = build(coordinator_module, sim)
