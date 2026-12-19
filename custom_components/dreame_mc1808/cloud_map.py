@@ -107,9 +107,12 @@ class DirectDreameMap:
             return
         await self.store.async_save(self._cache_payload())
 
-    async def async_reset_movement_trail(self) -> None:
+    async def async_reset_movement_trail(self, start_position: Any | None = None) -> None:
+        """Start a new canonical trail session and optionally record its first real point."""
         self.movement_trail = []
         self.movement_trail_session = datetime.now(timezone.utc).isoformat()
+        if start_position is not None:
+            self.append_movement_position(start_position)
         await self.async_persist_cache()
 
     def append_movement_position(self, position: Any) -> bool:
