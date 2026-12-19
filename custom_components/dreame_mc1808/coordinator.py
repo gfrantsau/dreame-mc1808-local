@@ -61,9 +61,9 @@ MAP_POLL_INTERVAL = timedelta(seconds=60)
 # position marker tracks near-real-time (the cloud object is the only
 # source of coordinates on this model).
 MAP_FAST_INTERVAL = timedelta(seconds=3)
-# Requesting a fresh cloud frame is slower than downloading the latest available
-# frame, so keep the two operations on separate cadences.
-MAP_REQUEST_INTERVAL = timedelta(seconds=9)
+# The movement trail must be built from fresh vacuum frames, not repeated downloads
+# of the same cloud object. Keep fresh-frame requests on the live 3-second cadence.
+MAP_REQUEST_INTERVAL = MAP_FAST_INTERVAL
 CACHE_PERSIST_INTERVAL = timedelta(seconds=15)
 STATUS_FAST_INTERVAL = timedelta(seconds=3)
 MOVING_STATUSES = (1, 5)  # cleaning, returning
