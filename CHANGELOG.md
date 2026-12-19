@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.14]
+### Fixed
+- Fixed the Regenerate map button icon so Home Assistant displays the explicit map-path action icon.
+
 ## [0.9.13]
 ### Fixed
 - Map refresh now uses the fresh cloud object name returned by the MC1808, so a map deleted in Xiaomi Home can be fetched again after the robot creates a new map object.
