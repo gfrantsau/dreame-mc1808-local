@@ -11,7 +11,7 @@ def test_control_entities_are_exposed_on_the_existing_platforms():
     number = (COMP / "number.py").read_text()
     text = (COMP / "text.py").read_text()
 
-    for name in ("Mc1808CleanRoomsButton", "Mc1808CleanZoneButton"):
+    for name in ("Mc1808CleanRoomsButton", "Mc1808CleanZoneButton", "RegenerateMapButton", "RequestMapButton"):
         assert name in button
     for name in ("Mc1808RoomRepeatsNumber", "Mc1808ZoneRepeatsNumber"):
         assert name in number
@@ -65,3 +65,9 @@ def test_removed_duplicate_configuration_and_diagnostic_entities():
 def test_room_ids_has_explicit_icon():
     code = (COMP / "cleaning_controls.py").read_text()
     assert '_attr_icon = "mdi:format-list-numbered"' in code
+
+
+def test_map_regeneration_button_is_a_control_entity():
+    button = (COMP / "button.py").read_text()
+    assert 'Regenerate map' in button
+    assert 'mdi:map-refresh' not in button or 'RegenerateMapButton' in button
