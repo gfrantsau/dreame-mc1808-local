@@ -57,7 +57,7 @@ def test_fast_map_refresh_interval_is_three_seconds(coordinator_module):
     assert coordinator_module.MAP_FAST_INTERVAL.total_seconds() == 3
 
 
-def test_fast_refresh_requests_map_frame_but_reuses_it_between_requests(coordinator_module):
+def test_fast_refresh_requests_fresh_map_frame_every_cycle(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
 
@@ -83,9 +83,10 @@ def test_fast_refresh_requests_map_frame_but_reuses_it_between_requests(coordina
     run(coord._async_fast_map_refresh(None))
     run(coord._async_fast_map_refresh(None))
 
-    assert request_calls == [1]
+    assert request_calls == [1, 1]
     assert requested == [("user/device/0", False), ("user/device/0", False)]
     assert coord.data["map_robot_time"] == 123456789
+    assert coordinator_module.MAP_REQUEST_INTERVAL == coordinator_module.MAP_FAST_INTERVAL
 
 
 
