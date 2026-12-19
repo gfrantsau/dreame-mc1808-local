@@ -204,6 +204,7 @@ def test_fast_map_refresh_does_not_persist_full_map_every_frame(coordinator_modu
 
     coord.direct_map.async_persist_cache = fake_persist
     coord.direct_map.async_refresh = fake_direct_refresh
+    coord._last_cache_persist = time.monotonic()
 
     run(coord.async_refresh_map(object_name="user/device/0", persist_cache=False))
     assert persisted == []
