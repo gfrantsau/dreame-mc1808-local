@@ -68,6 +68,7 @@ CACHE_PERSIST_INTERVAL = timedelta(seconds=15)
 STATUS_FAST_INTERVAL = timedelta(seconds=3)
 MOVING_STATUSES = (1, 5)  # cleaning, returning
 STATUS_PROPERTIES = {
+    "battery": (SIID_BATTERY, 1),
     "status": (SIID_VACUUM, 2),
     "charging_state": (SIID_BATTERY, 2),
     "clean_area": (SIID_CLEAN, 3),
