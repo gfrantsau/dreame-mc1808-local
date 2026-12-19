@@ -106,6 +106,7 @@ class RegenerateMapButton(BaseButton):
 
     def __init__(self, coordinator):
         super().__init__(coordinator, "regenerate_map", "Regenerate map")
+        self._attr_icon = "mdi:map-refresh"
         self._last_request: float | None = None
         self._unsub_cooldown = None
 
