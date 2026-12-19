@@ -52,6 +52,7 @@ class DirectDreameMap:
         self.last_error: str | None = None
         self.movement_trail: list[list[int]] = []
         self.movement_trail_session: str | None = None
+        self._stable_charger: dict[str, Any] | list[Any] | None = None
 
     async def async_initialize(self) -> None:
         cached = await self.store.async_load()
@@ -77,6 +78,7 @@ class DirectDreameMap:
                 calibration_points=calibration_points,
             )
             self.movement_trail = self._normalize_trail(cached.get("movement_trail"))
+            self._stable_charger = self.snapshot.charger
             session = cached.get("movement_trail_session")
             self.movement_trail_session = str(session) if session else None
         except Exception:
@@ -89,7 +91,9 @@ class DirectDreameMap:
     def reauth_reason(self) -> str | None:
         return self.cloud.reauth_reason
 
-    async def async_refresh(self, object_name: str | None = None) -> MapSnapshot:
+    async def async_refresh(
+        self, object_name: str | None = None, *, persist_cache: bool = True
+    ) -> MapSnapshot:
         try:
             raw = await self.cloud.async_get_map("0", object_name=object_name)
             snapshot = await self.hass.async_add_executor_job(self._parse_raw_map, raw)
@@ -97,9 +101,14 @@ class DirectDreameMap:
             self.last_error = str(err)
             raise
 
+        if snapshot.charger is not None and self._stable_charger is None:
+            self._stable_charger = snapshot.charger
+        elif self._stable_charger is not None:
+            snapshot.charger = self._stable_charger
         self.snapshot = snapshot
         self.last_error = None
-        await self.async_persist_cache()
+        if persist_cache:
+            await self.async_persist_cache()
         return snapshot
 
     async def async_persist_cache(self) -> None:
