@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.3]
+### Fixed
+- Live map refresh while the robot is cleaning/returning is now performed every 3 seconds instead of every 10 seconds, allowing the card to track robot movement and freshly cleaned path data with low latency.
+
+
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/).
 
 ## [0.9.2]

@@ -59,7 +59,7 @@ MAP_POLL_INTERVAL = timedelta(seconds=60)
 # While the robot is moving, poll the cloud map much more often so the
 # position marker tracks near-real-time (the cloud object is the only
 # source of coordinates on this model).
-MAP_FAST_INTERVAL = timedelta(seconds=10)
+MAP_FAST_INTERVAL = timedelta(seconds=3)
 MOVING_STATUSES = (1, 5)  # cleaning, returning
 
 

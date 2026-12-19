@@ -52,6 +52,10 @@ def build(coordinator_module, sim):
     return coord, entry
 
 
+def test_fast_map_refresh_interval_is_three_seconds(coordinator_module):
+    assert coordinator_module.MAP_FAST_INTERVAL.total_seconds() == 3
+
+
 def test_reauth_started_once_and_error_is_not_swallowed(coordinator_module):
     sim = XiaomiSim("2fa")
     coord, entry = build(coordinator_module, sim)
