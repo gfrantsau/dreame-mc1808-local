@@ -58,6 +58,7 @@ class Mc1808MapImage(Mc1808Entity, ImageEntity):
             "map_error": self.coordinator.direct_map.last_error,
         }
         if snapshot:
+            coordinator_data = self.coordinator.data or {}
             attrs.update({
                 "map_name": snapshot.map_name,
                 "rooms": snapshot.rooms,
@@ -66,8 +67,14 @@ class Mc1808MapImage(Mc1808Entity, ImageEntity):
                 "charger": snapshot.charger,
                 "map_fetched_at": snapshot.fetched_at.isoformat(),
                 "calibration_points": snapshot.calibration_points,
-                "movement_trail": self.coordinator.direct_map.movement_trail,
-                "movement_trail_session": self.coordinator.direct_map.movement_trail_session,
+                "movement_trail": coordinator_data.get(
+                    "movement_trail",
+                    self.coordinator.direct_map.movement_trail,
+                ),
+                "movement_trail_session": coordinator_data.get(
+                    "movement_trail_session",
+                    self.coordinator.direct_map.movement_trail_session,
+                ),
             })
         return attrs
 
