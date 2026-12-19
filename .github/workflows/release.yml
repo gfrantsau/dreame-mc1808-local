@@ -2,6 +2,9 @@ name: Release
 
 on:
   create:
+  push:
+    branches:
+      - 'release/v*'
   workflow_dispatch:
     inputs:
       version:
@@ -17,15 +20,15 @@ jobs:
     name: Create GitHub Release
     if: >-
       ${{ github.event_name == 'workflow_dispatch' ||
-          (github.event_name == 'create' &&
-           github.event.ref_type == 'branch' &&
-           startsWith(github.event.ref, 'release/v')) }}
+          ((github.event_name == 'create' || github.event_name == 'push') &&
+           startsWith(github.ref_name, 'release/v')) }}
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.event.ref }}
           fetch-depth: 1
 
       - name: Resolve release version
@@ -34,6 +37,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_VERSION: ${{ inputs.version }}
           CREATED_REF: ${{ github.event.ref }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           set -euo pipefail
 
@@ -41,7 +45,11 @@ jobs:
             version="$INPUT_VERSION"
             tag="v$version"
           else
-            tag="${CREATED_REF#release/}"
+            release_ref="$REF_NAME"
+            if [ "$EVENT_NAME" = "create" ]; then
+              release_ref="$CREATED_REF"
+            fi
+            tag="${release_ref#release/}"
             version="${tag#v}"
           fi
 
@@ -87,9 +95,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ steps.version.outputs.tag }}
           REPOSITORY: ${{ github.repository }}
-          TARGET_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          TARGET_SHA="$(git rev-parse HEAD)"
 
           if gh release view "$TAG_NAME" --repo "$REPOSITORY" >/dev/null 2>&1; then
             echo "Release $TAG_NAME already exists."
@@ -99,12 +107,11 @@ jobs:
 
       - name: Delete temporary release branch
         if: >-
-          ${{ github.event_name == 'create' &&
-              github.event.ref_type == 'branch' &&
-              startsWith(github.event.ref, 'release/v') }}
+          ${{ (github.event_name == 'create' || github.event_name == 'push') &&
+              startsWith(github.ref_name, 'release/v') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BRANCH_NAME: ${{ github.event.ref }}
+          BRANCH_NAME: ${{ github.ref_name }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
