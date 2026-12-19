@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.13]
+### Fixed
+- Map refresh now uses the fresh cloud object name returned by the MC1808, so a map deleted in Xiaomi Home can be fetched again after the robot creates a new map object.
+- Added a dedicated **Regenerate map** control that starts MC1808 Fast Mapping (mode 21) and keeps it separate from movement-trail cleaning sessions.
+
+
 ## [0.9.12]
 ### Fixed
 - Battery is refreshed in the dedicated 3-second local status poll instead of waiting for the normal coordinator interval.
