@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.9]
+### Fixed
+- Live map polling now downloads the latest available cloud map every 3 seconds while requesting a fresh vacuum map frame only every 9 seconds, avoiding a slow frame request on every position update.
+- Fast movement frames no longer rewrite the full map cache on every poll; movement-trail persistence is throttled and still flushed when the session finishes.
+- The charging-station coordinate is latched from the first valid map frame and reused across later frames, preventing dock-marker jitter.
+
 ## [0.9.8]
 ### Fixed
 - Movement-trail recording now starts only after the current cleaning task has real progress, so travel to a selected room/zone is not added to the trail.
