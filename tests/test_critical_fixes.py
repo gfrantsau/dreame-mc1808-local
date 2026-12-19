@@ -102,6 +102,14 @@ def test_pause_uses_vacuum_stop_sweeping_and_stop_uses_clean_stop():
     assert client.calls[1][:2] == (18, 2)    # stop  = 18.2 stop-clean
 
 
+def test_charging_state_overrides_stale_returning_status():
+    coord_mod, vac_mod = _setup()
+    coord, _ = _coordinator(coord_mod)
+    coord.data = {"status": 5, "charging_state": 1, "fault": 0}
+    vac = vac_mod.Mc1808Vacuum(coord)
+    assert vac.activity == "docked"
+
+
 def test_zone_payload_is_flat_and_room_payload_uses_selects():
     coord_mod, _ = _setup()
     coord, client = _coordinator(coord_mod)

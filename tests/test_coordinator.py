@@ -89,10 +89,7 @@ def test_fast_status_refresh_updates_status_and_charging_state(coordinator_modul
     coord, _ = build(coordinator_module, sim)
     coord.data = {"status": 5, "charging_state": 2}
 
-    async def fast_executor(func, *args):
-        return {"status": 6, "charging_state": 1}
-
-    coord.hass.async_add_executor_job = fast_executor
+    coord.client.get_properties = lambda properties: {"status": 6, "charging_state": 1}
     run(coord._async_fast_status_refresh(None))
 
     assert coord.data["status"] == 6
