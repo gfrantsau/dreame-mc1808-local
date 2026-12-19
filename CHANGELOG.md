@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.8]
+### Fixed
+- Movement-trail recording now starts only after the current cleaning task has real progress, so travel to a selected room/zone is not added to the trail.
+- Returning to the dock no longer records new trail points.
+- Finished trails end at the last position recorded during actual cleaning and are never extended to the dock.
+
 ## [0.9.7]
 ### Changed
 - Rebuilt movement-trail session handling around one canonical integration-owned trail.
