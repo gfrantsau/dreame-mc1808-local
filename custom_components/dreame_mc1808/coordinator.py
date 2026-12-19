@@ -89,7 +89,8 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._map_unsub = None
         self._fast_unsub = None
         self._status_fast_unsub = None
-        self._status_fast_unsub = None
+        self._movement_session_active = False
+        self._last_status_seen: int | None = None
         super().__init__(
             hass,
             logger=logging.getLogger(__name__),
@@ -143,6 +144,8 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._async_start_cloud_reauth(err)
             raise
         self._last_map_fetch = time.monotonic()
+        if self._movement_session_active and snapshot.vacuum_position is not None:
+            await self.direct_map.async_record_movement_position(snapshot.vacuum_position)
         if self.data is not None:
             data = dict(self.data)
             data["map_last_update"] = snapshot.fetched_at.isoformat()
@@ -158,6 +161,11 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         status = (self.data or {}).get("status")
         if status not in MOVING_STATUSES:
             return
+        if not self._movement_session_active:
+            if self.direct_map.movement_trail:
+                self._movement_session_active = True
+            else:
+                await self.async_begin_movement_session()
         if time.monotonic() - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
             return
 
@@ -185,6 +193,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.client.call_action, SIID_CLEAN, VACUUM_AIID_START,
             [{"piid": 1, "value": CLEAN_MODE_ROOM}, {"piid": 21, "value": payload}],
         )
+        await self.async_begin_movement_session()
         await self.async_request_refresh()
 
     async def async_clean_zone(self, x1, y1, x2, y2, repeats=1, fan_speed=1, water_level=3) -> None:
@@ -196,20 +205,49 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.client.call_action, SIID_CLEAN, VACUUM_AIID_START,
             [{"piid": 1, "value": CLEAN_MODE_ZONE}, {"piid": 21, "value": payload}],
         )
+        await self.async_begin_movement_session()
         await self.async_request_refresh()
 
     async def _async_fast_status_refresh(self, _now) -> None:
-        status = (self.data or {}).get("status")
-        if status not in MOVING_STATUSES:
-            return
         try:
             fresh = await self.hass.async_add_executor_job(
                 self.client.get_properties, STATUS_PROPERTIES
             )
-            if fresh:
-                self.async_set_updated_data({**(self.data or {}), **fresh})
+            if not fresh:
+                return
+            next_status = fresh.get("status")
+            charging = fresh.get("charging_state")
+            previous_status = self._last_status_seen
+            self._last_status_seen = next_status if isinstance(next_status, int) else previous_status
+
+            if next_status == 1 and previous_status is not None and previous_status not in (1, 3, 4, 5):
+                await self.async_begin_movement_session()
+            elif next_status == 1 and previous_status is None and not self.direct_map.movement_trail:
+                await self.async_begin_movement_session()
+            elif next_status in (6,) or charging == 1:
+                await self.async_finish_movement_session()
+
+            self.async_set_updated_data({**(self.data or {}), **fresh})
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast status refresh failed: %s", err)
+
+    async def async_begin_movement_session(self) -> None:
+        self._movement_session_active = True
+        await self.direct_map.async_reset_movement_trail()
+        if self.data is not None:
+            self.async_set_updated_data(dict(self.data))
+
+    async def async_finish_movement_session(self) -> None:
+        if not self._movement_session_active:
+            return
+        snapshot = self.direct_map.snapshot
+        if snapshot is not None:
+            point = snapshot.charger or snapshot.vacuum_position
+            if point is not None:
+                await self.direct_map.async_record_movement_position(point)
+        self._movement_session_active = False
+        if self.data is not None:
+            self.async_set_updated_data(dict(self.data))
 
     async def async_will_remove_from_hass(self) -> None:
         for unsub in (self._map_unsub, self._fast_unsub, self._status_fast_unsub):

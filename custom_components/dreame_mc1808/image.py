@@ -66,6 +66,8 @@ class Mc1808MapImage(Mc1808Entity, ImageEntity):
                 "charger": snapshot.charger,
                 "map_fetched_at": snapshot.fetched_at.isoformat(),
                 "calibration_points": snapshot.calibration_points,
+                "movement_trail": self.coordinator.direct_map.movement_trail,
+                "movement_trail_session": self.coordinator.direct_map.movement_trail_session,
             })
         return attrs
 
