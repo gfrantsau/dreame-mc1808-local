@@ -49,3 +49,19 @@ def test_documentation_uses_actual_entity_service_domain():
         assert "vacuum.clean_rooms" in content
         assert "vacuum.clean_zone" in content
         assert "dreame_mc1808.clean_rooms" not in content
+
+
+def test_removed_duplicate_configuration_and_diagnostic_entities():
+    text = (COMP / "text.py").read_text()
+    sensor = (COMP / "sensor.py").read_text()
+    init = (COMP / "__init__.py").read_text()
+
+    assert "Mc1808VoicePackageText" not in text
+    assert 'SensorSpec("warn_code"' not in sensor
+    assert "_voice_package_text" in init
+    assert "_warn_code" in init
+
+
+def test_room_ids_has_explicit_icon():
+    code = (COMP / "cleaning_controls.py").read_text()
+    assert '_attr_icon = "mdi:format-list-numbered"' in code
