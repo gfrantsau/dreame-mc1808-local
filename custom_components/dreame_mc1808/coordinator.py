@@ -61,6 +61,10 @@ MAP_POLL_INTERVAL = timedelta(seconds=60)
 # position marker tracks near-real-time (the cloud object is the only
 # source of coordinates on this model).
 MAP_FAST_INTERVAL = timedelta(seconds=3)
+# Requesting a fresh cloud frame is slower than downloading the latest available
+# frame, so keep the two operations on separate cadences.
+MAP_REQUEST_INTERVAL = timedelta(seconds=9)
+CACHE_PERSIST_INTERVAL = timedelta(seconds=15)
 STATUS_FAST_INTERVAL = timedelta(seconds=3)
 MOVING_STATUSES = (1, 5)  # cleaning, returning
 STATUS_PROPERTIES = {
@@ -88,6 +92,9 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._entry = entry
         self._reauth_started = False
         self._last_map_fetch = 0.0
+        self._last_map_request = 0.0
+        self._map_object_name: str | None = None
+        self._last_cache_persist = 0.0
         self.device_uid = client.cloud_device_id()
         self.direct_map = DirectDreameMap(
             hass, self.device_uid, cloud_username, cloud_password, cloud_server
@@ -133,11 +140,18 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _publish_movement_state(self) -> None:
         self.async_set_updated_data({**(self.data or {}), **self._movement_state()})
 
-    async def async_record_movement_position(self, position: Any) -> bool:
-        changed = await self.direct_map.async_record_movement_position(position)
-        if changed:
-            self._publish_movement_state()
-        return changed
+    async def async_record_movement_position(
+        self, position: Any, *, force_persist: bool = False
+    ) -> bool:
+        changed = self.direct_map.append_movement_position(position)
+        if not changed:
+            return False
+        now = time.monotonic()
+        if force_persist or now - self._last_cache_persist >= CACHE_PERSIST_INTERVAL.total_seconds():
+            await self.direct_map.async_persist_cache()
+            self._last_cache_persist = now
+        self._publish_movement_state()
+        return True
 
     async def async_initialize_map(self) -> None:
         await self.direct_map.async_initialize()
@@ -160,9 +174,13 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._entry.async_start_reauth(self.hass)
 
-    async def async_refresh_map(self, object_name: str | None = None) -> None:
+    async def async_refresh_map(
+        self, object_name: str | None = None, *, persist_cache: bool = True
+    ) -> None:
         try:
-            snapshot = await self.direct_map.async_refresh(object_name=object_name)
+            snapshot = await self.direct_map.async_refresh(
+                object_name=object_name, persist_cache=persist_cache
+            )
         except XiaomiCloudReauthRequired as err:
             self._async_start_cloud_reauth(err)
             raise
@@ -186,23 +204,34 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         if not self._movement_session_active:
             return
-        if time.monotonic() - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
+        now = time.monotonic()
+        if now - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
             return
 
-        object_name = None
-        try:
-            object_name, robot_time = await self.hass.async_add_executor_job(
-                request_map, self.client
-            )
-            if robot_time is not None and self.data is not None:
-                data = dict(self.data)
-                data["map_robot_time"] = robot_time
-                self.async_set_updated_data(data)
-        except Exception as err:  # noqa: BLE001
-            self.logger.debug("Live map request failed: %s", err)
+        if (
+            self._map_object_name is None
+            or now - self._last_map_request >= MAP_REQUEST_INTERVAL.total_seconds()
+        ):
+            try:
+                object_name, robot_time = await self.hass.async_add_executor_job(
+                    request_map, self.client
+                )
+                self._last_map_request = now
+                self.last_map_request = robot_time
+                if object_name:
+                    self._map_object_name = object_name
+                if robot_time is not None and self.data is not None:
+                    data = dict(self.data)
+                    data["map_robot_time"] = robot_time
+                    self.async_set_updated_data(data)
+            except Exception as err:  # noqa: BLE001
+                self.logger.debug("Live map request failed: %s", err)
 
         try:
-            await self.async_refresh_map(object_name=object_name)
+            await self.async_refresh_map(
+                object_name=self._map_object_name,
+                persist_cache=False,
+            )
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast map refresh failed: %s", err)
 
@@ -260,7 +289,8 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                         and self.direct_map.snapshot.vacuum_position is not None
                     ):
                         await self.async_record_movement_position(
-                            self.direct_map.snapshot.vacuum_position
+                            self.direct_map.snapshot.vacuum_position,
+                            force_persist=True,
                         )
             elif next_status in (6,) or charging == 1:
                 await self.async_finish_movement_session()
@@ -294,7 +324,10 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_begin_movement_session(self) -> None:
         self._movement_session_active = True
         self._movement_trail_recording_active = False
+        self._map_object_name = None
+        self._last_map_request = 0.0
         await self.direct_map.async_reset_movement_trail()
+        self._last_cache_persist = time.monotonic()
         self._publish_movement_state()
 
     async def async_finish_movement_session(self) -> None:
@@ -305,6 +338,8 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         # trail must end at the last position recorded while actually cleaning.
         self._movement_trail_recording_active = False
         self._movement_session_active = False
+        await self.direct_map.async_persist_cache()
+        self._last_cache_persist = time.monotonic()
         self._publish_movement_state()
 
     async def async_will_remove_from_hass(self) -> None:
