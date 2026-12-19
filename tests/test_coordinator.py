@@ -53,6 +53,88 @@ def build(coordinator_module, sim):
     return coord, entry
 
 
+def test_refresh_map_remembers_robot_returned_object_name(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+
+    requested = []
+
+    async def fake_direct_refresh(object_name=None, persist_cache=True):
+        requested.append((object_name, persist_cache))
+        return types.SimpleNamespace(
+            vacuum_position=None,
+            fetched_at=types.SimpleNamespace(isoformat=lambda: "2026-12-19T10:00:00+00:00"),
+        )
+
+    coord.direct_map.async_refresh = fake_direct_refresh
+    run(coord.async_refresh_map(object_name="user/device/new-map", persist_cache=False))
+
+    assert coord._map_object_name == "user/device/new-map"
+    assert requested == [("user/device/new-map", False)]
+
+
+def test_fast_mapping_refresh_uses_the_fresh_object_name(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 1, "operating_mode": 21}
+    coord._movement_session_active = False
+
+    calls = []
+
+    def fake_request_map(client):
+        return ("user/device/regenerated-map", 123456)
+
+    async def fake_refresh(object_name=None, persist_cache=True):
+        calls.append((object_name, persist_cache))
+
+    async def fast_executor(func, *args):
+        return func(*args)
+
+    coord.hass.async_add_executor_job = fast_executor
+    coordinator_module.request_map = fake_request_map
+    coord.async_refresh_map = fake_refresh
+
+    run(coord._async_fast_map_refresh(None))
+
+    assert calls == [("user/device/regenerated-map", False)]
+    assert coord._map_object_name == "user/device/regenerated-map"
+
+
+def test_fast_mapping_does_not_create_or_reset_movement_trail_session(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 1, "operating_mode": 21}
+    coord.direct_map.movement_trail = [[10, 20]]
+    coord.direct_map.movement_trail_session = "existing"
+    coord._movement_session_active = False
+    coord._movement_trail_recording_active = False
+    coord.client.get_properties = lambda properties: {
+        "status": 1,
+        "operating_mode": 21,
+        "charging_state": 2,
+        "battery": 80,
+        "clean_area": 0,
+        "clean_time": 0,
+        "clean_status": 0,
+    }
+
+    run(coord._async_fast_status_refresh(None))
+
+    assert coord._movement_session_active is False
+    assert coord._movement_trail_recording_active is False
+    assert coord.direct_map.movement_trail == [[10, 20]]
+    assert coord.direct_map.movement_trail_session == "existing"
+
+
+def test_start_map_regeneration_uses_fast_mapping_mode(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, client = build(coordinator_module, sim)
+    run(coord.async_start_map_regeneration())
+
+    assert client.calls[-1] == (18, 1, [{"piid": 1, "value": 21}])
+    assert coord._map_object_name is None
+
+
 def test_fast_map_refresh_interval_is_three_seconds(coordinator_module):
     assert coordinator_module.MAP_FAST_INTERVAL.total_seconds() == 3
 
