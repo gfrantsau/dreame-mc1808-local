@@ -47,7 +47,11 @@ class Entry:
 
 
 def build(coordinator_module, sim):
-    client = types.SimpleNamespace(host="1.2.3.4", cloud_device_id=lambda: "555")
+    client = types.SimpleNamespace(
+        host="1.2.3.4",
+        cloud_device_id=lambda: "555",
+        call_action=lambda *args: None,
+    )
     entry = Entry()
     coord = coordinator_module.Mc1808Coordinator(FakeHass(sim), client, 10, "u@x.y", "pw", "ru", entry)
     return coord, entry
