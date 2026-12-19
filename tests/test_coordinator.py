@@ -135,10 +135,12 @@ def test_fast_mapping_does_not_create_or_reset_movement_trail_session(coordinato
 
 def test_start_map_regeneration_uses_fast_mapping_mode(coordinator_module):
     sim = XiaomiSim("ok")
-    coord, client = build(coordinator_module, sim)
+    coord, _ = build(coordinator_module, sim)
+    calls = []
+    coord.client.call_action = lambda *args: calls.append(args)
     run(coord.async_start_map_regeneration())
 
-    assert client.calls[-1] == (18, 1, [{"piid": 1, "value": 21}])
+    assert calls[-1] == (18, 1, [{"piid": 1, "value": 21}])
     assert coord._map_object_name is None
 
 
