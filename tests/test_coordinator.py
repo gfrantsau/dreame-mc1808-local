@@ -21,6 +21,9 @@ class _DUC:
     async def async_shutdown(self):
         pass
 
+    async def async_request_refresh(self):
+        pass
+
     def __class_getitem__(cls, item):
         return cls
 
