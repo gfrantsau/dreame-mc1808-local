@@ -2,9 +2,6 @@ name: Release
 
 on:
   create:
-  push:
-    branches:
-      - 'release/v*'
   workflow_dispatch:
     inputs:
       version:
@@ -20,7 +17,7 @@ jobs:
     name: Create GitHub Release
     if: >-
       ${{ github.event_name == 'workflow_dispatch' ||
-          ((github.event_name == 'create' || github.event_name == 'push') &&
+          (github.event_name == 'create' &&
            startsWith(github.ref_name, 'release/v')) }}
     runs-on: ubuntu-latest
 
@@ -107,7 +104,7 @@ jobs:
 
       - name: Delete temporary release branch
         if: >-
-          ${{ (github.event_name == 'create' || github.event_name == 'push') &&
+          ${{ github.event_name == 'create' &&
               startsWith(github.ref_name, 'release/v') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
