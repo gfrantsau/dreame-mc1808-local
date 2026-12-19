@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.5]
+### Fixed
+- Added a dedicated 3-second status/charging poll while the robot is cleaning or returning.
+- When MC1808 reports charging locally, the integration now exposes Docked/Charging even if the status property temporarily remains at Returning.
+- Status and charging state are refreshed independently from the cloud map refresh.
+
 ## [0.9.4]
 ### Fixed
 - Live map refresh now explicitly requests a fresh MC1808 map I-frame from the vacuum before downloading the cloud map.

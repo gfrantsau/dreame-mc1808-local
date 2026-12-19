@@ -80,6 +80,24 @@ def test_fast_refresh_requests_fresh_map_frame(coordinator_module):
     assert coord.data["map_robot_time"] == 123456789
 
 
+def test_fast_status_refresh_interval_is_three_seconds(coordinator_module):
+    assert coordinator_module.STATUS_FAST_INTERVAL.total_seconds() == 3
+
+
+def test_fast_status_refresh_updates_status_and_charging_state(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 5, "charging_state": 2}
+
+    async def fast_executor(func, *args):
+        return {"status": 6, "charging_state": 1}
+
+    coord.hass.async_add_executor_job = fast_executor
+    run(coord._async_fast_status_refresh(None))
+
+    assert coord.data["status"] == 6
+    assert coord.data["charging_state"] == 1
+
 def test_reauth_started_once_and_error_is_not_swallowed(coordinator_module):
     sim = XiaomiSim("2fa")
     coord, entry = build(coordinator_module, sim)

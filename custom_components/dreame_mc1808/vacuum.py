@@ -44,7 +44,17 @@ class Mc1808Vacuum(Mc1808Entity, StateVacuumEntity):
         try:
             status = int(self.coordinator.data.get("status"))
         except (TypeError, ValueError):
-            return None
+            status = None
+        try:
+            charging_state = int(self.coordinator.data.get("charging_state"))
+        except (TypeError, ValueError):
+            charging_state = None
+
+        # MC1808 can briefly keep status=5 after it is already on the dock.
+        # charging_state=1 is the authoritative local indication of charging.
+        if charging_state == 1:
+            return VacuumActivity.DOCKED
+
         return {
             1: VacuumActivity.CLEANING, 2: VacuumActivity.IDLE, 3: VacuumActivity.PAUSED,
             4: VacuumActivity.PAUSED, 5: VacuumActivity.RETURNING, 6: VacuumActivity.DOCKED,

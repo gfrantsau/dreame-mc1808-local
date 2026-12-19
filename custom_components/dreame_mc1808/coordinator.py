@@ -61,7 +61,9 @@ MAP_POLL_INTERVAL = timedelta(seconds=60)
 # position marker tracks near-real-time (the cloud object is the only
 # source of coordinates on this model).
 MAP_FAST_INTERVAL = timedelta(seconds=3)
+STATUS_FAST_INTERVAL = timedelta(seconds=3)
 MOVING_STATUSES = (1, 5)  # cleaning, returning
+STATUS_PROPERTIES = {"status": (SIID_VACUUM, 2), "charging_state": (SIID_BATTERY, 2)}
 
 
 class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -86,6 +88,8 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._map_unsub = None
         self._fast_unsub = None
+        self._status_fast_unsub = None
+        self._status_fast_unsub = None
         super().__init__(
             hass,
             logger=logging.getLogger(__name__),
@@ -98,6 +102,9 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._fast_unsub = async_track_time_interval(
             hass, self._async_fast_map_refresh, MAP_FAST_INTERVAL
+        )
+        self._status_fast_unsub = async_track_time_interval(
+            hass, self._async_fast_status_refresh, STATUS_FAST_INTERVAL
         )
 
     @property
@@ -191,8 +198,21 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         await self.async_request_refresh()
 
+    async def _async_fast_status_refresh(self, _now) -> None:
+        status = (self.data or {}).get("status")
+        if status not in MOVING_STATUSES:
+            return
+        try:
+            fresh = await self.hass.async_add_executor_job(
+                self.client.get_properties, STATUS_PROPERTIES
+            )
+            if fresh:
+                self.async_set_updated_data({**(self.data or {}), **fresh})
+        except Exception as err:  # noqa: BLE001
+            self.logger.debug("Fast status refresh failed: %s", err)
+
     async def async_will_remove_from_hass(self) -> None:
-        for unsub in (self._map_unsub, self._fast_unsub):
+        for unsub in (self._map_unsub, self._fast_unsub, self._status_fast_unsub):
             if unsub:
                 unsub()
         self._map_unsub = None

@@ -76,6 +76,12 @@ class Mc1808Sensor(Mc1808Entity, SensorEntity):
         if key == "charging_state" and code is not None:
             return CHARGING_STATES.get(code, code)
         if key == "status" and code is not None:
+            try:
+                charging_state = int(self.coordinator.data.get("charging_state"))
+            except (TypeError, ValueError):
+                charging_state = None
+            if charging_state == 1:
+                return STATUS_NAMES.get(6, "Charging")
             return STATUS_NAMES.get(code, code)
         if key == "operating_mode" and code is not None:
             return WORK_MODES.get(code, code)
