@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.12]
+### Fixed
+- Battery is refreshed in the dedicated 3-second local status poll instead of waiting for the normal coordinator interval.
+- Removed the Voice package text control from Configuration.
+- Removed the duplicate Warning code diagnostic and cleans up old registry entries for both removed entities.
+- Restored an explicit Room IDs icon.
+
 ## [0.9.11]
 ### Fixed
 - Live movement trail now requests a fresh MC1808 map frame on every 3-second live-map cycle, preventing position samples and cleaning movements from being skipped.
