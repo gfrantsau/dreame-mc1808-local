@@ -131,19 +131,22 @@ def test_movement_trail_is_shared_and_persistent(coordinator_module):
         calibration_points=[],
         fetched_at=types.SimpleNamespace(isoformat=lambda: "2026-12-19T10:00:00+00:00"),
     )
+
     run(coord.async_begin_movement_session())
     session = coord.direct_map.movement_trail_session
 
     assert session
     assert coord.direct_map.movement_trail == [[1, 2]]
-    assert coord.data["movement_trail"] == [[1, 2], [100, 200], [1, 2]]
+    assert coord.data["movement_trail"] == [[1, 2]]
     assert coord.data["movement_trail_session"] == session
-    coord.direct_map.append_movement_position({"x": 100, "y": 200})
+
+    run(coord.async_record_movement_position({"x": 100, "y": 200}))
     assert coord.direct_map.movement_trail == [[1, 2], [100, 200]]
+    assert coord.data["movement_trail"] == [[1, 2], [100, 200]]
 
     run(coord.async_finish_movement_session())
     assert coord._movement_session_active is False
-    assert coord.data["movement_trail"] == [[1, 2]]
+    assert coord.data["movement_trail"] == [[1, 2], [100, 200], [1, 2]]
 
 
 def test_new_cleaning_session_resets_trail_but_pause_does_not(coordinator_module):
