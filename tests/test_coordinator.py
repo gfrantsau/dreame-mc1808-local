@@ -187,7 +187,23 @@ def test_fast_map_refresh_does_not_persist_full_map_every_frame(coordinator_modu
     async def fake_persist():
         persisted.append(1)
 
+    async def fake_direct_refresh(object_name=None, persist_cache=True):
+        coord.direct_map.snapshot = types.SimpleNamespace(
+            vacuum_position={"x": 1, "y": 2},
+            charger={"x": 3, "y": 4},
+            raw_map=b"raw",
+            image=b"image",
+            rooms=[],
+            map_name="0",
+            calibration_points=[],
+            fetched_at=types.SimpleNamespace(
+                isoformat=lambda: "2026-12-19T10:00:00+00:00"
+            ),
+        )
+        return coord.direct_map.snapshot
+
     coord.direct_map.async_persist_cache = fake_persist
+    coord.direct_map.async_refresh = fake_direct_refresh
 
     run(coord.async_refresh_map(object_name="user/device/0", persist_cache=False))
     assert persisted == []
@@ -210,7 +226,7 @@ def test_fast_map_refresh_records_shared_trail_and_publishes_it(coordinator_modu
         calibration_points = []
         fetched_at = types.SimpleNamespace(isoformat=lambda: "2026-12-19T10:00:00+00:00")
 
-    async def fake_direct_refresh(object_name=None):
+    async def fake_direct_refresh(object_name=None, persist_cache=True):
         coord.direct_map.snapshot = Snapshot()
         return coord.direct_map.snapshot
 
