@@ -338,8 +338,15 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         # trail must end at the last position recorded while actually cleaning.
         self._movement_trail_recording_active = False
         self._movement_session_active = False
-        await self.direct_map.async_persist_cache()
-        self._last_cache_persist = time.monotonic()
+        snapshot = self.direct_map.snapshot
+        if (
+            snapshot is not None
+            and hasattr(snapshot, "raw_map")
+            and hasattr(snapshot, "image")
+            and hasattr(snapshot, "fetched_at")
+        ):
+            await self.direct_map.async_persist_cache()
+            self._last_cache_persist = time.monotonic()
         self._publish_movement_state()
 
     async def async_will_remove_from_hass(self) -> None:
