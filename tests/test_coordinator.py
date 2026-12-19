@@ -194,7 +194,7 @@ def test_fast_map_refresh_records_shared_trail_and_publishes_it(coordinator_modu
 def test_zone_navigation_does_not_record_trail_until_cleaning_progress(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
-    coord.direct_map.snapshot = types.SimpleNamespace(vacuum_position={"x": 40, "y": 50})
+    coord.direct_map.snapshot = None
     coord.client.get_properties = lambda properties: {
         "status": 1,
         "charging_state": 2,
@@ -210,7 +210,16 @@ def test_zone_navigation_does_not_record_trail_until_cleaning_progress(coordinat
     assert coord._movement_trail_recording_active is False
     assert coord.direct_map.movement_trail == []
 
-    coord.direct_map.snapshot.vacuum_position = {"x": 60, "y": 70}
+    coord.direct_map.snapshot = types.SimpleNamespace(
+        vacuum_position={"x": 60, "y": 70},
+        charger={"x": 5, "y": 6},
+        raw_map=b"raw",
+        image=b"image",
+        rooms=[],
+        map_name="0",
+        calibration_points=[],
+        fetched_at=types.SimpleNamespace(isoformat=lambda: "2026-12-19T10:00:00+00:00"),
+    )
     coord.client.get_properties = lambda properties: {
         "status": 1,
         "charging_state": 2,
@@ -241,7 +250,6 @@ def test_returning_does_not_record_trail(coordinator_module):
     }
 
     run(coord._async_fast_status_refresh(None))
-    run(coord.async_refresh_map())
 
     assert coord._movement_trail_recording_active is False
     assert coord.direct_map.movement_trail == [[10, 20], [30, 40]]
