@@ -112,3 +112,52 @@ def test_periodic_refresh_swallows_but_still_triggers_reauth(coordinator_module)
     coord, entry = build(coordinator_module, sim)
     run(coord._async_periodic_map_refresh(None))
     assert entry.reauth_calls == 1
+
+
+def test_movement_trail_is_shared_and_persistent(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+
+    coord.direct_map.movement_trail = []
+    coord.direct_map.movement_trail_session = None
+    run(coord.async_begin_movement_session())
+    session = coord.direct_map.movement_trail_session
+
+    assert session
+    assert coord.direct_map.movement_trail == []
+    coord.direct_map.append_movement_position({"x": 100, "y": 200})
+    assert coord.direct_map.movement_trail == [[100, 200]]
+
+    run(coord.async_finish_movement_session())
+    assert coord._movement_session_active is False
+
+
+def test_new_cleaning_session_resets_trail_but_pause_does_not(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+
+    coord.direct_map.movement_trail = [[1, 2], [3, 4]]
+    coord.direct_map.movement_trail_session = "old"
+    coord._movement_session_active = False
+    run(coord.async_begin_movement_session())
+    assert coord.direct_map.movement_trail == []
+    assert coord.direct_map.movement_trail_session != "old"
+
+
+def test_fast_map_refresh_records_shared_trail(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 1}
+    coord._movement_session_active = True
+
+    class Snapshot:
+        vacuum_position = {"x": 10, "y": 20}
+        fetched_at = types.SimpleNamespace(isoformat=lambda: "2026-12-19T10:00:00+00:00")
+
+    async def fake_refresh(object_name=None):
+        coord.direct_map.snapshot = Snapshot()
+        return coord.direct_map.snapshot
+
+    coord.async_refresh_map = fake_refresh
+    run(coord._async_fast_map_refresh(None))
+    assert coord.direct_map.movement_trail[-1] == [10, 20]
