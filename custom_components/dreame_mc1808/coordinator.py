@@ -117,8 +117,18 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             model=MODEL,
         )
 
+    def _movement_state(self) -> dict[str, Any]:
+        return {
+            "movement_trail": [list(point) for point in self.direct_map.movement_trail],
+            "movement_trail_session": self.direct_map.movement_trail_session,
+        }
+
+    def _publish_movement_state(self) -> None:
+        self.async_set_updated_data({**(self.data or {}), **self._movement_state()})
+
     async def async_initialize_map(self) -> None:
         await self.direct_map.async_initialize()
+        self._publish_movement_state()
         if self.direct_map.snapshot is None:
             try:
                 await self.async_refresh_map()
@@ -146,10 +156,10 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_map_fetch = time.monotonic()
         if self._movement_session_active and snapshot.vacuum_position is not None:
             await self.direct_map.async_record_movement_position(snapshot.vacuum_position)
-        if self.data is not None:
-            data = dict(self.data)
-            data["map_last_update"] = snapshot.fetched_at.isoformat()
-            self.async_set_updated_data(data)
+        data = dict(self.data or {})
+        data["map_last_update"] = snapshot.fetched_at.isoformat()
+        data.update(self._movement_state())
+        self.async_set_updated_data(data)
 
     async def _async_periodic_map_refresh(self, _now) -> None:
         try:
@@ -162,10 +172,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         if status not in MOVING_STATUSES:
             return
         if not self._movement_session_active:
-            if self.direct_map.movement_trail:
-                self._movement_session_active = True
-            else:
-                await self.async_begin_movement_session()
+            return
         if time.monotonic() - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
             return
 
@@ -220,34 +227,37 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             previous_status = self._last_status_seen
             self._last_status_seen = next_status if isinstance(next_status, int) else previous_status
 
-            if next_status == 1 and previous_status is not None and previous_status not in (1, 3, 4, 5):
-                await self.async_begin_movement_session()
-            elif next_status == 1 and previous_status is None and not self.direct_map.movement_trail:
-                await self.async_begin_movement_session()
+            if next_status in MOVING_STATUSES:
+                if not self._movement_session_active:
+                    if previous_status in (3, 4) and self.direct_map.movement_trail_session:
+                        self._movement_session_active = True
+                        self._publish_movement_state()
+                    elif previous_status is None and self.direct_map.movement_trail_session:
+                        self._movement_session_active = True
+                        self._publish_movement_state()
+                    else:
+                        await self.async_begin_movement_session()
             elif next_status in (6,) or charging == 1:
                 await self.async_finish_movement_session()
 
-            self.async_set_updated_data({**(self.data or {}), **fresh})
+            self.async_set_updated_data({**(self.data or {}), **fresh, **self._movement_state()})
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast status refresh failed: %s", err)
 
     async def async_begin_movement_session(self) -> None:
         self._movement_session_active = True
-        await self.direct_map.async_reset_movement_trail()
-        if self.data is not None:
-            self.async_set_updated_data(dict(self.data))
+        start_position = self.direct_map.snapshot.vacuum_position if self.direct_map.snapshot else None
+        await self.direct_map.async_reset_movement_trail(start_position)
+        self._publish_movement_state()
 
     async def async_finish_movement_session(self) -> None:
         if not self._movement_session_active:
             return
         snapshot = self.direct_map.snapshot
-        if snapshot is not None:
-            point = snapshot.charger or snapshot.vacuum_position
-            if point is not None:
-                await self.direct_map.async_record_movement_position(point)
+        if snapshot is not None and snapshot.vacuum_position is not None:
+            await self.direct_map.async_record_movement_position(snapshot.vacuum_position)
         self._movement_session_active = False
-        if self.data is not None:
-            self.async_set_updated_data(dict(self.data))
+        self._publish_movement_state()
 
     async def async_will_remove_from_hass(self) -> None:
         for unsub in (self._map_unsub, self._fast_unsub, self._status_fast_unsub):
