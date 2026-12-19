@@ -56,29 +56,37 @@ def test_fast_map_refresh_interval_is_three_seconds(coordinator_module):
     assert coordinator_module.MAP_FAST_INTERVAL.total_seconds() == 3
 
 
-def test_fast_refresh_requests_fresh_map_frame(coordinator_module):
+def test_fast_refresh_requests_map_frame_but_reuses_it_between_requests(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
 
     requested = []
+    request_calls = []
 
-    async def fake_refresh(object_name=None):
-        requested.append(object_name)
+    async def fake_refresh(object_name=None, persist_cache=True):
+        requested.append((object_name, persist_cache))
 
     async def fast_executor(func, *args):
         return func(*args)
 
-    coord.hass.async_add_executor_job = fast_executor
-    coordinator_module.request_map = lambda client: ("user/device/0", 123456789)
+    def fake_request_map(client):
+        request_calls.append(1)
+        return ("user/device/0", 123456789)
 
+    coord.hass.async_add_executor_job = fast_executor
+    coordinator_module.request_map = fake_request_map
     coord.async_refresh_map = fake_refresh
     coord.data = {"status": 1}
     coord._movement_session_active = True
 
     run(coord._async_fast_map_refresh(None))
+    run(coord._async_fast_map_refresh(None))
 
-    assert requested == ["user/device/0"]
+    assert request_calls == [1]
+    assert requested == [("user/device/0", False), ("user/device/0", False)]
     assert coord.data["map_robot_time"] == 123456789
+
+
 
 
 def test_fast_status_refresh_interval_is_three_seconds(coordinator_module):
@@ -162,6 +170,27 @@ def test_new_cleaning_session_resets_trail_but_pause_does_not(coordinator_module
     run(coord.async_begin_movement_session())
     assert coord.direct_map.movement_trail == []
     assert coord.direct_map.movement_trail_session != "old"
+
+
+def test_fast_map_refresh_does_not_persist_full_map_every_frame(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 1}
+    coord._movement_session_active = True
+    coord._movement_trail_recording_active = True
+    coord.direct_map.movement_trail = []
+    coord.direct_map.movement_trail_session = "session-1"
+    coord.direct_map.snapshot = types.SimpleNamespace(vacuum_position={"x": 1, "y": 2})
+
+    persisted = []
+
+    async def fake_persist():
+        persisted.append(1)
+
+    coord.direct_map.async_persist_cache = fake_persist
+
+    run(coord.async_refresh_map(object_name="user/device/0", persist_cache=False))
+    assert persisted == []
 
 
 def test_fast_map_refresh_records_shared_trail_and_publishes_it(coordinator_module):
