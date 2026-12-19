@@ -81,6 +81,9 @@ def test_fast_refresh_requests_fresh_map_frame_every_cycle(coordinator_module):
     coord._movement_session_active = True
 
     run(coord._async_fast_map_refresh(None))
+    # Simulate the next 3-second live-map cycle so the fresh-frame cadence is
+    # tested independently from two immediate calls in the same event-loop turn.
+    coord._last_map_request = 0.0
     run(coord._async_fast_map_refresh(None))
 
     assert request_calls == [1, 1]
