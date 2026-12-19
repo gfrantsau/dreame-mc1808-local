@@ -1,0 +1,111 @@
+name: Release
+
+on:
+  create:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, for example 0.9.4'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Create GitHub Release
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'create' &&
+           github.event.ref_type == 'branch' &&
+           startsWith(github.event.ref, 'release/v')) }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Resolve release version
+        id: version
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          CREATED_REF: ${{ github.event.ref }}
+        run: |
+          set -euo pipefail
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            version="$INPUT_VERSION"
+            tag="v$version"
+          else
+            tag="${CREATED_REF#release/}"
+            version="${tag#v}"
+          fi
+
+          case "$version" in
+            ''|*[!0-9.]*)
+              echo "Invalid version: $version"
+              exit 1
+              ;;
+          esac
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Verify integration version
+        env:
+          EXPECTED_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          actual_version="$(sed -n 's/^VERSION = "\([^"]*\)"/\1/p' custom_components/dreame_mc1808/const.py | head -n 1)"
+          manifest_version="$(python - <<'PY'
+          import json
+          with open("custom_components/dreame_mc1808/manifest.json", encoding="utf-8") as fh:
+              print(json.load(fh)["version"])
+          PY
+          )"
+
+          echo "Release version:  $EXPECTED_VERSION"
+          echo "const.py:        $actual_version"
+          echo "manifest.json:   $manifest_version"
+
+          test "$EXPECTED_VERSION" = "$actual_version"
+          test "$EXPECTED_VERSION" = "$manifest_version"
+
+      - name: Install test dependencies
+        run: python -m pip install -r requirements_test.txt
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ steps.version.outputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          if gh release view "$TAG_NAME" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG_NAME already exists."
+          else
+            gh release create "$TAG_NAME"               --repo "$REPOSITORY"               --target "$TARGET_SHA"               --title "Release $TAG_NAME"               --generate-notes
+          fi
+
+      - name: Delete temporary release branch
+        if: >-
+          ${{ github.event_name == 'create' &&
+              github.event.ref_type == 'branch' &&
+              startsWith(github.event.ref, 'release/v') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH_NAME: ${{ github.event.ref }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --method DELETE "repos/$REPOSITORY/git/refs/heads/$BRANCH_NAME"
