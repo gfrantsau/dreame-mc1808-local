@@ -123,6 +123,12 @@ def test_movement_trail_is_shared_and_persistent(coordinator_module):
     coord.direct_map.snapshot = types.SimpleNamespace(
         vacuum_position={"x": 1, "y": 2},
         charger={"x": 90, "y": 91},
+        raw_map=b"raw",
+        image=b"image",
+        rooms=[],
+        map_name="0",
+        calibration_points=[],
+        fetched_at=types.SimpleNamespace(isoformat=lambda: "2026-12-19T10:00:00+00:00"),
     )
     run(coord.async_begin_movement_session())
     session = coord.direct_map.movement_trail_session
