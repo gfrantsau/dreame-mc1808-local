@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.10]
+### Fixed
+- Release automation now runs only from the release-branch creation event, eliminating the race between concurrent create/push workflows that could leave a red duplicate release run.
+
 ## [0.9.9]
 ### Fixed
 - Live map polling now downloads the latest available cloud map every 3 seconds while requesting a fresh vacuum map frame only every 9 seconds, avoiding a slow frame request on every position update.
