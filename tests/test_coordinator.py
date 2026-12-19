@@ -98,16 +98,22 @@ def test_fast_status_refresh_interval_is_three_seconds(coordinator_module):
     assert coordinator_module.STATUS_FAST_INTERVAL.total_seconds() == 3
 
 
-def test_fast_status_refresh_updates_status_and_charging_state(coordinator_module):
+def test_fast_status_refresh_updates_status_charging_and_battery(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
-    coord.data = {"status": 5, "charging_state": 2}
+    coord.data = {"status": 5, "charging_state": 2, "battery": 40}
 
-    coord.client.get_properties = lambda properties: {"status": 6, "charging_state": 1}
+    coord.client.get_properties = lambda properties: {
+        "status": 6,
+        "charging_state": 1,
+        "battery": 39,
+    }
     run(coord._async_fast_status_refresh(None))
 
     assert coord.data["status"] == 6
     assert coord.data["charging_state"] == 1
+    assert coord.data["battery"] == 39
+    assert coordinator_module.STATUS_PROPERTIES["battery"] == (2, 1)
 
 def test_reauth_started_once_and_error_is_not_swallowed(coordinator_module):
     sim = XiaomiSim("2fa")
