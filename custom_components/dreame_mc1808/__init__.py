@@ -68,6 +68,21 @@ def _async_migrate_registry(hass: HomeAssistant, entry: ConfigEntry, old_base: s
         hass.config_entries.async_update_entry(entry, unique_id=f"{MODEL}:{new_base}")
 
 
+@callback
+def _async_remove_deprecated_entities(
+    hass: HomeAssistant, entry: ConfigEntry, device_uid: str
+) -> None:
+    """Remove entities that are no longer part of the public integration UI."""
+    ent_reg = er.async_get(hass)
+    deprecated_unique_ids = {
+        f"{device_uid}_voice_package_text",
+        f"{device_uid}_warn_code",
+    }
+    for entity in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
+        if entity.unique_id in deprecated_unique_ids:
+            ent_reg.async_remove(entity.entity_id)
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     host = entry.data.get("host")
     token = entry.data.get("token")
@@ -84,6 +99,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     device_uid = await hass.async_add_executor_job(client.cloud_device_id)
     _async_migrate_registry(hass, entry, str(host), device_uid)
+    _async_remove_deprecated_entities(hass, entry, device_uid)
 
     poll_interval = int(entry.options.get(CONF_POLL_INTERVAL, entry.data.get(CONF_POLL_INTERVAL, DEFAULT_POLL_INTERVAL)))
     # Credentials are stored only in entry.data (options hold behavioural settings).

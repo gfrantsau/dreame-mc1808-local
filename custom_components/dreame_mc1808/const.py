@@ -3,7 +3,7 @@ from __future__ import annotations
 DOMAIN = "dreame_mc1808"
 NAME = "Dreame MC1808 Local"
 MODEL = "dreame.vacuum.mc1808"
-VERSION = "0.9.11"
+VERSION = "0.9.12"
 
 CONF_TOKEN = "token"
 CONF_POLL_INTERVAL = "poll_interval"
@@ -155,38 +155,6 @@ FAULT_CODES = {
     7: "Optical flow",
     8: "Dust box missing",
     9: "Tank box missing",
-    10: "Water box empty",
-    11: "Box full",
-    12: "Main brush",
-    13: "Side brush",
-    14: "Fan",
-    15: "Left wheel motor",
-    16: "Right wheel motor",
-    17: "Turn suffocate",
-    18: "Forward suffocate",
-    19: "Charger",
-    20: "Low battery",
-    21: "Charging fault",
-    22: "Battery percentage",
-    23: "Heartbeat",
-    24: "Camera occlusion",
-    25: "Camera fault",
-    26: "Battery event",
-    27: "Forward-looking",
-    28: "Gyroscope",
-}
-
-WARNING_CODES = {
-    0: "Normal",
-    1: "Drop",
-    2: "Cliff",
-    3: "Bumper",
-    4: "Gesture",
-    5: "Bumper repeat",
-    6: "Drop repeat",
-    7: "Optical flow",
-    8: "No dust box",
-    9: "No tank box",
     10: "Water box empty",
     11: "Box full",
     12: "Main brush",

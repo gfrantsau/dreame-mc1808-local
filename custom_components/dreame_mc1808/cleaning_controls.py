@@ -65,7 +65,7 @@ def _current_water_level(coordinator: Mc1808Coordinator) -> int:
 
 class Mc1808RoomIdsText(Mc1808Entity, RestoreEntity, TextEntity):
     _attr_name = "Room IDs"
-    _attr_icon = "mdi:door-multiple"
+    _attr_icon = "mdi:format-list-numbered"
     _attr_mode = TextMode.TEXT
     _attr_native_max = 255
 

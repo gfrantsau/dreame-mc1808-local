@@ -8,7 +8,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.const import PERCENTAGE, UnitOfArea, UnitOfTime
 from homeassistant.helpers.entity import EntityCategory
 
-from .const import CHARGING_STATES, CLEAN_MODES, DOMAIN, FAULT_CODES, STATUS_NAMES, TASK_STATUS, WARNING_CODES, WATER_LEVELS, WORK_MODES
+from .const import CHARGING_STATES, CLEAN_MODES, DOMAIN, FAULT_CODES, STATUS_NAMES, TASK_STATUS, WATER_LEVELS, WORK_MODES
 from .coordinator import Mc1808Coordinator
 from .entity import Mc1808Entity
 
@@ -41,7 +41,6 @@ SENSORS = (
     SensorSpec("side_brush_left_time", "Side brush remaining time", UnitOfTime.HOURS),
     SensorSpec("filter_left_time", "Filter remaining time", UnitOfTime.HOURS),
     SensorSpec("fault", "Fault code", category=EntityCategory.DIAGNOSTIC),
-    SensorSpec("warn_code", "Warning code", category=EntityCategory.DIAGNOSTIC),
     SensorSpec("task_done", "Task done", category=EntityCategory.DIAGNOSTIC),
     SensorSpec("save_map_status", "Save map mode", category=EntityCategory.DIAGNOSTIC),
     SensorSpec("voice_package", "Voice package", category=EntityCategory.DIAGNOSTIC),
@@ -89,8 +88,6 @@ class Mc1808Sensor(Mc1808Entity, SensorEntity):
             return CLEAN_MODES.get(code, code)
         if key == "fault" and code is not None:
             return code
-        if key == "warn_code" and code is not None:
-            return code
         if key == "map_source":
             snapshot = self.coordinator.direct_map.snapshot
             return snapshot.source if snapshot else "unavailable"
@@ -123,8 +120,6 @@ class Mc1808Sensor(Mc1808Entity, SensorEntity):
         value = self.coordinator.data.get(key)
         if key == "fault":
             return {"description": FAULT_CODES.get(int(value), "Unknown") if str(value).isdigit() else None}
-        if key == "warn_code":
-            return {"description": WARNING_CODES.get(int(value), "Unknown") if str(value).isdigit() else None}
         return {}
 
 
