@@ -73,6 +73,7 @@ def test_fast_refresh_requests_fresh_map_frame(coordinator_module):
 
     coord.async_refresh_map = fake_refresh
     coord.data = {"status": 1}
+    coord._movement_session_active = True
 
     run(coord._async_fast_map_refresh(None))
 
