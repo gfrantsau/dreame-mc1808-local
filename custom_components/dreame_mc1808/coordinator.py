@@ -283,7 +283,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         if status != 1:
             return False
 
-        for key in ("clean_area", "clean_time", "clean_status"):
+        for key in ("clean_area", "clean_status"):
             try:
                 if float(data.get(key, 0) or 0) > 0:
                     return True
