@@ -306,6 +306,10 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return
             next_status = fresh.get("status")
             charging = fresh.get("charging_state")
+            try:
+                fast_mapping = int(fresh.get("operating_mode")) == CLEAN_MODE_FAST_MAPPING
+            except (TypeError, ValueError):
+                fast_mapping = False
             previous_status = self._last_status_seen
             self._last_status_seen = next_status if isinstance(next_status, int) else previous_status
 
@@ -314,15 +318,21 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 # never part of the cleaning trail.
                 self._movement_trail_recording_active = False
             elif next_status == 1:
-                if not self._movement_session_active:
-                    if previous_status in (3, 4) and self.direct_map.movement_trail_session:
-                        self._movement_session_active = True
-                    elif previous_status is None and self.direct_map.movement_trail_session:
-                        self._movement_session_active = True
-                    else:
-                        await self.async_begin_movement_session()
+                if fast_mapping:
+                    # Fast mapping is map regeneration, not a cleaning session.
+                    # Never create/reset the movement-trail session while mapping.
+                    self._movement_session_active = False
+                    self._movement_trail_recording_active = False
+                else:
+                    if not self._movement_session_active:
+                        if previous_status in (3, 4) and self.direct_map.movement_trail_session:
+                            self._movement_session_active = True
+                        elif previous_status is None and self.direct_map.movement_trail_session:
+                            self._movement_session_active = True
+                        else:
+                            await self.async_begin_movement_session()
 
-                if not self._movement_trail_recording_active and self._is_direct_cleaning(fresh):
+                if not fast_mapping and not self._movement_trail_recording_active and self._is_direct_cleaning(fresh):
                     self._movement_trail_recording_active = True
                     if (
                         self.direct_map.snapshot is not None
