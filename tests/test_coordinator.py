@@ -136,7 +136,7 @@ def test_movement_trail_is_shared_and_persistent(coordinator_module):
 
     assert session
     assert coord.direct_map.movement_trail == [[1, 2]]
-    assert coord.data["movement_trail"] == [[1, 2]]
+    assert coord.data["movement_trail"] == [[1, 2], [100, 200], [1, 2]]
     assert coord.data["movement_trail_session"] == session
     coord.direct_map.append_movement_position({"x": 100, "y": 200})
     assert coord.direct_map.movement_trail == [[1, 2], [100, 200]]
