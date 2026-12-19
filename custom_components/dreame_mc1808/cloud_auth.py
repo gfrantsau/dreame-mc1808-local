@@ -1100,11 +1100,11 @@ class XiaomiCloudClient:
         await self._async_forced_relogin()
         return await self.async_execute_encrypted(path, data, _retry=False)
 
-    async def async_get_map(self, map_name: str = "0") -> bytes:
+    async def async_get_map(self, map_name: str = "0", object_name: str | None = None) -> bytes:
         await self.async_authenticate()
         if not self._state:
             raise XiaomiCloudAuthError("Xiaomi Cloud session is not initialized")
-        obj_name = f"{self._state.user_id}/{self.device_id}/{map_name}"
+        obj_name = object_name or f"{self._state.user_id}/{self.device_id}/{map_name}"
         payload = json.dumps({"obj_name": obj_name}, separators=(",", ":"))
         for path in (
             "/v2/home/get_interim_file_url",

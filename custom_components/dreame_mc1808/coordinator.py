@@ -15,6 +15,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .client import Mc1808Client
 from .cloud_auth import XiaomiCloudReauthRequired
 from .cloud_map import DirectDreameMap
+from .map import request_map
 from .const import (
     CLEAN_MODE_ROOM, CLEAN_MODE_ZONE, DOMAIN, MODEL, NAME,
     SIID_AUDIO, SIID_BATTERY, SIID_CLEAN, SIID_DND, SIID_FILTER,
@@ -128,9 +129,9 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._entry.async_start_reauth(self.hass)
 
-    async def async_refresh_map(self) -> None:
+    async def async_refresh_map(self, object_name: str | None = None) -> None:
         try:
-            snapshot = await self.direct_map.async_refresh()
+            snapshot = await self.direct_map.async_refresh(object_name=object_name)
         except XiaomiCloudReauthRequired as err:
             self._async_start_cloud_reauth(err)
             raise
@@ -152,8 +153,21 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             return
         if time.monotonic() - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
             return
+
+        object_name = None
         try:
-            await self.async_refresh_map()
+            object_name, robot_time = await self.hass.async_add_executor_job(
+                request_map, self.client
+            )
+            if robot_time is not None and self.data is not None:
+                data = dict(self.data)
+                data["map_robot_time"] = robot_time
+                self.async_set_updated_data(data)
+        except Exception as err:  # noqa: BLE001
+            self.logger.debug("Live map request failed: %s", err)
+
+        try:
+            await self.async_refresh_map(object_name=object_name)
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast map refresh failed: %s", err)
 

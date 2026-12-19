@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.4]
+### Fixed
+- Live map refresh now explicitly requests a fresh MC1808 map I-frame from the vacuum before downloading the cloud map.
+- The integration uses the object name returned by the vacuum's map request, keeping the robot position and cleaning path from the same fresh map frame.
+- The live map refresh keeps the MC1808-specific 3-second interval while moving.
+
+
 ## [0.9.3]
 ### Fixed
 - Live map refresh while the robot is cleaning/returning is now performed every 3 seconds instead of every 10 seconds, allowing the card to track robot movement and freshly cleaned path data with low latency.

@@ -83,9 +83,9 @@ class DirectDreameMap:
     def reauth_reason(self) -> str | None:
         return self.cloud.reauth_reason
 
-    async def async_refresh(self) -> MapSnapshot:
+    async def async_refresh(self, object_name: str | None = None) -> MapSnapshot:
         try:
-            raw = await self.cloud.async_get_map("0")
+            raw = await self.cloud.async_get_map("0", object_name=object_name)
             snapshot = await self.hass.async_add_executor_job(self._parse_raw_map, raw)
         except Exception as err:  # noqa: BLE001
             self.last_error = str(err)
