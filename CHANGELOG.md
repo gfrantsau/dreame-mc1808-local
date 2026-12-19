@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.7]
+### Changed
+- Rebuilt movement-trail session handling around one canonical integration-owned trail.
+- The map image entity now publishes trail updates directly through coordinator state, so all connected Lovelace clients receive route changes without a page refresh.
+- A session starts with the robot's actual current map position when available; the trail is cleared only when a genuinely new cleaning session starts.
+- Pause/resume and returning-to-dock keep the same trail; finishing a session stops recording but keeps the route until the next session.
+- The charging-station coordinate is never injected into the movement trail as a synthetic endpoint.
+
 ## [0.9.6]
 ### Added
 - Persistent movement trail stored by the integration and exposed through the map image entity so every Lovelace client sees the same route.
