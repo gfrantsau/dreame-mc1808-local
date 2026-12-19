@@ -19,7 +19,7 @@ from .map import request_map
 from .const import (
     CLEAN_MODE_ROOM, CLEAN_MODE_ZONE, DOMAIN, MODEL, NAME,
     SIID_AUDIO, SIID_BATTERY, SIID_CLEAN, SIID_DND, SIID_FILTER,
-    SIID_MAIN_BRUSH, SIID_SIDE_BRUSH, SIID_TIME, SIID_VACUUM, SIID_WARNING,
+    SIID_MAIN_BRUSH, SIID_SIDE_BRUSH, SIID_TIME, SIID_VACUUM,
     VACUUM_AIID_START,
 )
 
@@ -49,7 +49,6 @@ PROPERTIES: dict[str, tuple[int, int]] = {
     "dnd_enable": (SIID_DND, 1),
     "dnd_start_time": (SIID_DND, 2),
     "dnd_stop_time": (SIID_DND, 3),
-    "warn_code": (SIID_WARNING, 1),
     "volume": (SIID_AUDIO, 1),
     "voice_package": (SIID_AUDIO, 3),
     "timezone": (SIID_TIME, 1),
