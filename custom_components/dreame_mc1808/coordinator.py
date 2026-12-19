@@ -63,7 +63,13 @@ MAP_POLL_INTERVAL = timedelta(seconds=60)
 MAP_FAST_INTERVAL = timedelta(seconds=3)
 STATUS_FAST_INTERVAL = timedelta(seconds=3)
 MOVING_STATUSES = (1, 5)  # cleaning, returning
-STATUS_PROPERTIES = {"status": (SIID_VACUUM, 2), "charging_state": (SIID_BATTERY, 2)}
+STATUS_PROPERTIES = {
+    "status": (SIID_VACUUM, 2),
+    "charging_state": (SIID_BATTERY, 2),
+    "clean_area": (SIID_CLEAN, 3),
+    "clean_time": (SIID_CLEAN, 2),
+    "clean_status": (SIID_CLEAN, 22),
+}
 
 
 class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -90,6 +96,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._fast_unsub = None
         self._status_fast_unsub = None
         self._movement_session_active = False
+        self._movement_trail_recording_active = False
         self._last_status_seen: int | None = None
         super().__init__(
             hass,
@@ -160,7 +167,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._async_start_cloud_reauth(err)
             raise
         self._last_map_fetch = time.monotonic()
-        if self._movement_session_active and snapshot.vacuum_position is not None:
+        if self._movement_trail_recording_active and snapshot.vacuum_position is not None:
             await self.async_record_movement_position(snapshot.vacuum_position)
         data = dict(self.data or {})
         data["map_last_update"] = snapshot.fetched_at.isoformat()
@@ -233,35 +240,70 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             previous_status = self._last_status_seen
             self._last_status_seen = next_status if isinstance(next_status, int) else previous_status
 
-            if next_status in MOVING_STATUSES:
+            if next_status == 5:
+                # Returning to the dock is part of the task lifecycle, but it is
+                # never part of the cleaning trail.
+                self._movement_trail_recording_active = False
+            elif next_status == 1:
                 if not self._movement_session_active:
                     if previous_status in (3, 4) and self.direct_map.movement_trail_session:
                         self._movement_session_active = True
-                        self._publish_movement_state()
                     elif previous_status is None and self.direct_map.movement_trail_session:
                         self._movement_session_active = True
-                        self._publish_movement_state()
                     else:
                         await self.async_begin_movement_session()
+
+                if not self._movement_trail_recording_active and self._is_direct_cleaning(fresh):
+                    self._movement_trail_recording_active = True
+                    if (
+                        self.direct_map.snapshot is not None
+                        and self.direct_map.snapshot.vacuum_position is not None
+                    ):
+                        await self.async_record_movement_position(
+                            self.direct_map.snapshot.vacuum_position
+                        )
             elif next_status in (6,) or charging == 1:
                 await self.async_finish_movement_session()
 
-            self.async_set_updated_data({**(self.data or {}), **fresh, **self._movement_state()})
+            self.async_set_updated_data({
+                **(self.data or {}),
+                **fresh,
+                **self._movement_state(),
+            })
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast status refresh failed: %s", err)
 
+    @staticmethod
+    def _is_direct_cleaning(data: dict[str, Any]) -> bool:
+        """Return True only after the current cleaning task has real progress."""
+        try:
+            status = int(data.get("status"))
+        except (TypeError, ValueError):
+            return False
+        if status != 1:
+            return False
+
+        for key in ("clean_area", "clean_time", "clean_status"):
+            try:
+                if float(data.get(key, 0) or 0) > 0:
+                    return True
+            except (TypeError, ValueError):
+                continue
+        return False
+
     async def async_begin_movement_session(self) -> None:
         self._movement_session_active = True
-        start_position = self.direct_map.snapshot.vacuum_position if self.direct_map.snapshot else None
-        await self.direct_map.async_reset_movement_trail(start_position)
+        self._movement_trail_recording_active = False
+        await self.direct_map.async_reset_movement_trail()
         self._publish_movement_state()
 
     async def async_finish_movement_session(self) -> None:
         if not self._movement_session_active:
             return
-        snapshot = self.direct_map.snapshot
-        if snapshot is not None and snapshot.vacuum_position is not None:
-            await self.async_record_movement_position(snapshot.vacuum_position)
+        # Do not record the final position here: by the time the vacuum reports
+        # charging/returning, that position may already be on the dock. The
+        # trail must end at the last position recorded while actually cleaning.
+        self._movement_trail_recording_active = False
         self._movement_session_active = False
         self._publish_movement_state()
 
