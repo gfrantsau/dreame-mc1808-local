@@ -17,7 +17,7 @@ from .cloud_auth import XiaomiCloudReauthRequired
 from .cloud_map import DirectDreameMap
 from .map import request_map
 from .const import (
-    CLEAN_MODE_ROOM, CLEAN_MODE_ZONE, DOMAIN, MODEL, NAME,
+    CLEAN_MODE_FAST_MAPPING, CLEAN_MODE_ROOM, CLEAN_MODE_ZONE, DOMAIN, MODEL, NAME,
     SIID_AUDIO, SIID_BATTERY, SIID_CLEAN, SIID_DND, SIID_FILTER,
     SIID_MAIN_BRUSH, SIID_SIDE_BRUSH, SIID_TIME, SIID_VACUUM,
     VACUUM_AIID_START,
@@ -73,6 +73,7 @@ STATUS_PROPERTIES = {
     "clean_area": (SIID_CLEAN, 3),
     "clean_time": (SIID_CLEAN, 2),
     "clean_status": (SIID_CLEAN, 22),
+    "operating_mode": (SIID_CLEAN, 1),
 }
 
 
@@ -177,6 +178,9 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_refresh_map(
         self, object_name: str | None = None, *, persist_cache: bool = True
     ) -> None:
+        if object_name:
+            self._map_object_name = object_name
+        object_name = object_name or self._map_object_name
         try:
             snapshot = await self.direct_map.async_refresh(
                 object_name=object_name, persist_cache=persist_cache
@@ -199,10 +203,16 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.logger.debug("Periodic direct map refresh failed: %s", err)
 
     async def _async_fast_map_refresh(self, _now) -> None:
-        status = (self.data or {}).get("status")
-        if status not in MOVING_STATUSES:
+        data = self.data or {}
+        status = data.get("status")
+        operating_mode = data.get("operating_mode")
+        try:
+            fast_mapping = int(operating_mode) == CLEAN_MODE_FAST_MAPPING
+        except (TypeError, ValueError):
+            fast_mapping = False
+        if status not in MOVING_STATUSES and not fast_mapping:
             return
-        if not self._movement_session_active:
+        if not self._movement_session_active and not fast_mapping:
             return
         now = time.monotonic()
         if now - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
@@ -234,6 +244,21 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast map refresh failed: %s", err)
+
+    async def async_start_map_regeneration(self) -> None:
+        """Start the robot's built-in fast-mapping mode to recreate a deleted map."""
+        self._map_object_name = None
+        self._last_map_request = 0.0
+        self._movement_session_active = False
+        self._movement_trail_recording_active = False
+        await self.hass.async_add_executor_job(
+            self.client.call_action,
+            SIID_CLEAN,
+            VACUUM_AIID_START,
+            [{"piid": 1, "value": CLEAN_MODE_FAST_MAPPING}],
+        )
+        await self.async_request_refresh()
+
 
     async def async_clean_rooms(self, room_ids, repeats=1, fan_speed=1, water_level=3) -> None:
         selections = [[int(r), int(repeats), int(fan_speed), int(water_level), 1] for r in room_ids]
