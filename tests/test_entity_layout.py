@@ -70,4 +70,5 @@ def test_room_ids_has_explicit_icon():
 def test_map_regeneration_button_is_a_control_entity():
     button = (COMP / "button.py").read_text()
     assert 'Regenerate map' in button
-    assert 'mdi:map-refresh' not in button or 'RegenerateMapButton' in button
+    assert 'RegenerateMapButton' in button
+    assert '_attr_icon = "mdi:map-marker-path"' in button
