@@ -152,6 +152,12 @@ def test_fast_map_refresh_records_shared_trail(coordinator_module):
 
     class Snapshot:
         vacuum_position = {"x": 10, "y": 20}
+        charger = {"x": 5, "y": 6}
+        raw_map = b"raw"
+        image = b"image"
+        rooms = []
+        map_name = "0"
+        calibration_points = []
         fetched_at = types.SimpleNamespace(isoformat=lambda: "2026-12-19T10:00:00+00:00")
 
     async def fake_direct_refresh(object_name=None):
