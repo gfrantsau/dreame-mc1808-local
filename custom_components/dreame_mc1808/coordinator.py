@@ -260,6 +260,21 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self.async_request_refresh()
 
 
+    async def async_start_map_regeneration(self) -> None:
+        """Start the robot's built-in fast-mapping mode to recreate a deleted map."""
+        self._map_object_name = None
+        self._last_map_request = 0.0
+        self._movement_session_active = False
+        self._movement_trail_recording_active = False
+        await self.hass.async_add_executor_job(
+            self.client.call_action,
+            SIID_CLEAN,
+            VACUUM_AIID_START,
+            [{"piid": 1, "value": CLEAN_MODE_FAST_MAPPING}],
+        )
+        await self.async_request_refresh()
+
+
     async def async_clean_rooms(self, room_ids, repeats=1, fan_speed=1, water_level=3) -> None:
         selections = [[int(r), int(repeats), int(fan_speed), int(water_level), 1] for r in room_ids]
         payload = json.dumps({"selects": selections}, separators=(",", ":"))
