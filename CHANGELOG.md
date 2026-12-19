@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.11]
+### Fixed
+- Live movement trail now requests a fresh MC1808 map frame on every 3-second live-map cycle, preventing position samples and cleaning movements from being skipped.
+
 ## [0.9.10]
 ### Fixed
 - Release automation now runs only from the release-branch creation event, eliminating the race between concurrent create/push workflows that could leave a red duplicate release run.
