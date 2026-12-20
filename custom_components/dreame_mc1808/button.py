@@ -6,11 +6,12 @@ import time
 from homeassistant.components.button import ButtonEntity
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.entity import EntityCategory
 from homeassistant.util import dt as dt_util
 
 from .cleaning_controls import Mc1808CleanRoomsButton, Mc1808CleanZoneButton
 from .const import (
-    AUDIO_AIID_PLAY_SOUND, AUDIO_AIID_SET_VOICE, BATTERY_AIID_HOME, BRUSH_RESET_AIID,
+    AUDIO_AIID_PLAY_SOUND, BATTERY_AIID_HOME, BRUSH_RESET_AIID,
     CLEAN_AIID_STOP, DOMAIN, FILTER_RESET_AIID, IDENTIFY_AIID, SIID_AUDIO, SIID_BATTERY,
     SIID_CLEAN, SIID_FILTER, SIID_IDENTIFY, SIID_MAIN_BRUSH, SIID_SIDE_BRUSH,
     SIDE_BRUSH_RESET_AIID,
@@ -51,6 +52,7 @@ class ReturnHomeButton(BaseButton):
 
 
 class ResetMainBrushButton(BaseButton):
+    _attr_entity_category = EntityCategory.CONFIG
     def __init__(self, coordinator):
         super().__init__(coordinator, "reset_main_brush", "Reset main brush")
 
@@ -59,6 +61,7 @@ class ResetMainBrushButton(BaseButton):
 
 
 class ResetFilterButton(BaseButton):
+    _attr_entity_category = EntityCategory.CONFIG
     def __init__(self, coordinator):
         super().__init__(coordinator, "reset_filter", "Reset filter")
 
@@ -67,6 +70,7 @@ class ResetFilterButton(BaseButton):
 
 
 class ResetSideBrushButton(BaseButton):
+    _attr_entity_category = EntityCategory.CONFIG
     def __init__(self, coordinator):
         super().__init__(coordinator, "reset_side_brush", "Reset side brush")
 
@@ -91,15 +95,8 @@ class PlaySoundButton(BaseButton):
         await self._action(SIID_AUDIO, AUDIO_AIID_PLAY_SOUND, refresh=False)
 
 
-class SetVoiceButton(BaseButton):
-    def __init__(self, coordinator):
-        super().__init__(coordinator, "set_voice", "Set voice package")
-
-    async def async_press(self):
-        await self._action(SIID_AUDIO, AUDIO_AIID_SET_VOICE, refresh=False)
-
-
 class RegenerateMapButton(BaseButton):
+    _attr_entity_category = EntityCategory.CONFIG
     """Start the MC1808 built-in fast-mapping mode to recreate a deleted map."""
 
     _COOLDOWN_SECONDS = 60
@@ -141,6 +138,7 @@ class RegenerateMapButton(BaseButton):
 
 
 class RequestMapButton(BaseButton):
+    _attr_entity_category = EntityCategory.CONFIG
     """Ask the robot to refresh its map without blocking the service call."""
 
     _COOLDOWN_SECONDS = 30
@@ -207,9 +205,9 @@ class RequestMapButton(BaseButton):
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
     async_add_entities([
-        LocateButton(coordinator), ReturnHomeButton(coordinator), StopButton(coordinator),
         Mc1808CleanRoomsButton(coordinator), Mc1808CleanZoneButton(coordinator),
-        ResetMainBrushButton(coordinator), ResetFilterButton(coordinator), ResetSideBrushButton(coordinator),
-        PlaySoundButton(coordinator), SetVoiceButton(coordinator),
+        StopButton(coordinator), ReturnHomeButton(coordinator), LocateButton(coordinator),
+        PlaySoundButton(coordinator),
         RequestMapButton(coordinator), RegenerateMapButton(coordinator),
+        ResetFilterButton(coordinator), ResetMainBrushButton(coordinator), ResetSideBrushButton(coordinator),
     ])
