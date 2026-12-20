@@ -450,7 +450,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 map_active != previous_map_active
                 or fast_mapping != previous_fast_mapping
             ):
-                if next_status == 5:
+                if next_status == 5 and charging != 1:
                     # Do not publish a new raster while the vacuum is returning.
                     # The last stable cleaning map remains authoritative.
                     pass
