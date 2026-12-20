@@ -202,6 +202,68 @@ def test_fast_status_refresh_updates_water_tank_independently(coordinator_module
     assert coord.data["water_box"] == 1
 
 
+def test_manual_remote_control_is_map_tracking_even_when_status_is_idle(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 2, "charging_state": 4, "operating_mode": 0}
+    scheduled = []
+    coord._schedule_map_refresh = lambda **kwargs: scheduled.append(kwargs)
+    coord.client.get_properties = lambda properties: {
+        "status": 2,
+        "charging_state": 4,
+        "operating_mode": 13,
+    }
+
+    run(coord._async_fast_status_refresh(None))
+
+    assert scheduled == [{"request_fresh_frame": True, "persist_cache": True}]
+    assert coord._map_tracking_active is True
+    assert coord._map_fast_mapping_active is False
+
+
+def test_manual_remote_control_gets_live_map_updates_without_creating_cleaning_trail(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 2, "charging_state": 4, "operating_mode": 13}
+    coord._movement_session_active = False
+    coord._movement_trail_recording_active = False
+    coord._last_map_fetch = 0.0
+    called = []
+
+    async def fake_refresh(**kwargs):
+        called.append(kwargs)
+        return True
+
+    coord.async_refresh_map = fake_refresh
+    run(coord._async_fast_map_refresh(None))
+
+    assert called == [{
+        "persist_cache": False,
+        "request_fresh_frame": True,
+        "skip_if_busy": True,
+    }]
+    assert coord._movement_trail_recording_active is False
+
+
+def test_exiting_manual_remote_control_schedules_final_map_refresh(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 2, "charging_state": 4, "operating_mode": 13}
+    coord._map_tracking_active = True
+    scheduled = []
+    coord._schedule_map_refresh = lambda **kwargs: scheduled.append(kwargs)
+    coord.client.get_properties = lambda properties: {
+        "status": 2,
+        "charging_state": 4,
+        "operating_mode": 0,
+    }
+
+    run(coord._async_fast_status_refresh(None))
+
+    assert scheduled == [{"request_fresh_frame": True, "persist_cache": False}]
+    assert coord._map_tracking_active is False
+
+
 def test_idle_status_does_not_schedule_map_refresh(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
