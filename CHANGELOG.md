@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.9.20]
+### Fixed
+- Made map refresh event-driven instead of polling the Xiaomi cloud map while the robot is idle.
+- Live map updates continue every 3 seconds during cleaning, returning to the dock, and Fast Mapping.
+- Added an immediate fresh map refresh when active map tracking starts and a final refresh when it stops.
+- Serialized automatic and manual map refresh requests so concurrent fresh-frame requests cannot race.
+- Preserved the existing cleaning movement-trail rules; the event-driven map optimization does not add manual remote control to map tracking.
+
 ## [0.9.14]
 ### Fixed
 - Fixed the Regenerate map button icon so Home Assistant displays the explicit map-path action icon.
