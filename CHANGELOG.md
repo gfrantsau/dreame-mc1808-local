@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.16]
+### Changed
+- Removed the Voice package button and Cleaning progress sensor.
+- Reorganized Controls and Configuration entities for a cleaner Home Assistant device layout.
+- Made the vacuum the device main entity so the standard Home Assistant Device page can render its native separator before additional entities.
+- Updated the entity layout tests for the main-entity behavior.
+
 ## [0.9.14]
 ### Fixed
 - Fixed the Regenerate map button icon so Home Assistant displays the explicit map-path action icon.
