@@ -275,13 +275,14 @@ def test_returning_to_charging_schedules_a_settled_final_map_refresh(coordinator
     assert scheduled == [True]
 
 
-def test_returning_to_charging_schedules_a_final_map_refresh(coordinator_module):
+def test_returning_to_charging_does_not_schedule_immediate_map_refresh(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
     coord.data = {"status": 5, "charging_state": 2, "operating_mode": 2}
     coord._map_tracking_active = True
-    scheduled = []
-    coord._schedule_map_refresh = lambda **kwargs: scheduled.append(kwargs)
+    immediate = []
+    coord._schedule_map_refresh = lambda **kwargs: immediate.append(kwargs)
+    coord._schedule_settled_map_refresh = lambda: None
     coord.client.get_properties = lambda properties: {
         "status": 5,
         "charging_state": 1,
@@ -290,7 +291,7 @@ def test_returning_to_charging_schedules_a_final_map_refresh(coordinator_module)
 
     run(coord._async_fast_status_refresh(None))
 
-    assert scheduled == [{"request_fresh_frame": True, "persist_cache": False}]
+    assert immediate == []
 
 
 def test_cleaning_to_returning_keeps_continuous_map_tracking(coordinator_module):
