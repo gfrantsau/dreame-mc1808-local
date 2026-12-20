@@ -21,6 +21,7 @@ from .map import request_map, update_map
 
 _LOGGER = logging.getLogger(__name__)
 _REMOTE_RESPONSE_DECODE_ERROR = "cannot access local variable 'decoded' where it is not associated with a value"
+_REMOTE_RESPONSE_TYPE_ERROR = "byte indices must be integers or slices, not str"
 
 
 class Mc1808Vacuum(Mc1808Entity, StateVacuumEntity):
@@ -88,8 +89,11 @@ class Mc1808Vacuum(Mc1808Entity, StateVacuumEntity):
             await self.hass.async_add_executor_job(
                 self.coordinator.client.call_action, siid, aiid, params or []
             )
-        except UnboundLocalError as err:
-            if siid != SIID_REMOTE or str(err) != _REMOTE_RESPONSE_DECODE_ERROR:
+        except (UnboundLocalError, TypeError) as err:
+            if siid != SIID_REMOTE or str(err) not in {
+                _REMOTE_RESPONSE_DECODE_ERROR,
+                _REMOTE_RESPONSE_TYPE_ERROR,
+            }:
                 raise
             _LOGGER.warning(
                 "MC1808 returned a malformed local response for remote control action %s.%s; "
