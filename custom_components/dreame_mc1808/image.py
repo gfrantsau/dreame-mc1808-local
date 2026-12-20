@@ -63,6 +63,12 @@ class Mc1808MapImage(Mc1808Entity, ImageEntity):
                 if direct_map.last_robot_position_updated_at is not None
                 else None
             ),
+            "last_robot_map_position": direct_map.last_robot_map_position,
+            "last_robot_map_position_updated_at": (
+                direct_map.last_robot_map_position_updated_at.isoformat()
+                if direct_map.last_robot_map_position_updated_at is not None
+                else None
+            ),
         }
         if snapshot:
             coordinator_data = self.coordinator.data or {}
