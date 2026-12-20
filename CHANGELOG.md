@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.15]
+### Changed
+- Removed the Voice package button and Cleaning progress sensor.
+- Reorganized Controls and Configuration entities for a cleaner Home Assistant device layout.
+
 ## [0.9.14]
 ### Fixed
 - Fixed the Regenerate map button icon so Home Assistant displays the explicit map-path action icon.
