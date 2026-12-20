@@ -38,6 +38,7 @@ PROPERTIES: dict[str, tuple[int, int]] = {
     "total_clean_area": (SIID_CLEAN, 15),
     "task_done": (SIID_CLEAN, 18),
     "water_level": (SIID_CLEAN, 20),
+    "water_box": (SIID_CLEAN, 9),
     "clean_status": (SIID_CLEAN, 22),
     "save_map_status": (SIID_CLEAN, 23),
     "life_main_brush": (SIID_MAIN_BRUSH, 2),
