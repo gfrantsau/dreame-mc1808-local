@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.18]
+### Fixed
+- Water tank presence is now refreshed independently in the dedicated 3-second local status poll, so the state no longer depends on changing the water level setting.
+
 ## [0.9.14]
 ### Fixed
 - Fixed the Regenerate map button icon so Home Assistant displays the explicit map-path action icon.
