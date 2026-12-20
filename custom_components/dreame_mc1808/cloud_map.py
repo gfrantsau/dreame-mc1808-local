@@ -56,6 +56,8 @@ class DirectDreameMap:
         self.last_error: str | None = None
         self.last_robot_position: dict[str, int | float] | None = None
         self.last_robot_position_updated_at: datetime | None = None
+        self.last_robot_map_position: dict[str, int | float] | None = None
+        self.last_robot_map_position_updated_at: datetime | None = None
         self.movement_trail: list[list[int]] = []
         self.movement_trail_session: str | None = None
         self._stable_charger: dict[str, Any] | list[Any] | None = None
@@ -72,6 +74,15 @@ class DirectDreameMap:
                         self.last_robot_position_updated_at = datetime.fromisoformat(updated_at)
                     except ValueError:
                         self.last_robot_position_updated_at = None
+            map_position = self._normalize_position(position_cached.get("map_position"))
+            if map_position is not None:
+                self.last_robot_map_position = map_position
+                map_updated_at = position_cached.get("map_updated_at")
+                if isinstance(map_updated_at, str):
+                    try:
+                        self.last_robot_map_position_updated_at = datetime.fromisoformat(map_updated_at)
+                    except ValueError:
+                        self.last_robot_map_position_updated_at = None
 
         cached = await self.store.async_load()
         if not isinstance(cached, dict):
@@ -85,9 +96,28 @@ class DirectDreameMap:
             image = base64.b64decode(cached["image"])
             fetched_at = datetime.fromisoformat(cached["fetched_at"])
             cached_position = self._normalize_position(cached.get("vacuum_position"))
+            cached_map_position = self._normalize_position(cached.get("last_robot_map_position"))
             if self.last_robot_position is None and cached_position is not None:
                 self.last_robot_position = cached_position
                 self.last_robot_position_updated_at = fetched_at
+            if self.last_robot_map_position is None and cached_map_position is not None:
+                self.last_robot_map_position = cached_map_position
+                self.last_robot_map_position_updated_at = fetched_at
+            if (
+                self.last_robot_position is not None
+                and self.last_robot_map_position is None
+            ):
+                derived_map_position = self._vacuum_to_map_position(
+                    self.last_robot_position,
+                    calibration_points,
+                )
+                if derived_map_position is not None:
+                    self.last_robot_map_position = derived_map_position
+                    self.last_robot_map_position_updated_at = self.last_robot_position_updated_at or fetched_at
+            if cached_position is not None and (
+                self.last_robot_position is not None
+                or self.last_robot_map_position is not None
+            ):
                 await self._async_persist_last_robot_position()
 
             self.snapshot = MapSnapshot(
@@ -133,9 +163,23 @@ class DirectDreameMap:
         position = self._normalize_position(snapshot.vacuum_position)
         if position is not None:
             snapshot.vacuum_position = position
+            map_position = self._vacuum_to_map_position(
+                position,
+                snapshot.calibration_points,
+            )
+            state_changed = False
             if position != self.last_robot_position:
                 self.last_robot_position = position
                 self.last_robot_position_updated_at = snapshot.fetched_at
+                state_changed = True
+            if map_position is not None and map_position != self.last_robot_map_position:
+                self.last_robot_map_position = map_position
+                self.last_robot_map_position_updated_at = snapshot.fetched_at
+                state_changed = True
+            elif map_position is not None and self.last_robot_map_position_updated_at is None:
+                self.last_robot_map_position_updated_at = snapshot.fetched_at
+                state_changed = True
+            if state_changed:
                 await self._async_persist_last_robot_position()
 
         self.snapshot = snapshot
@@ -157,6 +201,12 @@ class DirectDreameMap:
             "updated_at": (
                 self.last_robot_position_updated_at.isoformat()
                 if self.last_robot_position_updated_at is not None
+                else None
+            ),
+            "map_position": self.last_robot_map_position,
+            "map_updated_at": (
+                self.last_robot_map_position_updated_at.isoformat()
+                if self.last_robot_map_position_updated_at is not None
                 else None
             ),
         })
@@ -214,7 +264,58 @@ class DirectDreameMap:
                 if self.last_robot_position_updated_at is not None
                 else None
             ),
+            "last_robot_map_position": self.last_robot_map_position,
+            "last_robot_map_position_updated_at": (
+                self.last_robot_map_position_updated_at.isoformat()
+                if self.last_robot_map_position_updated_at is not None
+                else None
+            ),
         }
+
+    @staticmethod
+    def _vacuum_to_map_position(
+        position: dict[str, int | float] | list[Any] | tuple[Any, ...] | None,
+        calibration_points: list[dict[str, dict[str, float | int]]],
+    ) -> dict[str, float] | None:
+        normalized = DirectDreameMap._normalize_position(position)
+        if normalized is None or not isinstance(calibration_points, list) or len(calibration_points) < 3:
+            return None
+
+        try:
+            points = []
+            for point in calibration_points[:3]:
+                vacuum = DirectDreameMap._normalize_position(point.get("vacuum"))
+                mapped = DirectDreameMap._normalize_position(point.get("map"))
+                if vacuum is None or mapped is None:
+                    return None
+                points.append((vacuum, mapped))
+
+            (v0, m0), (v1, m1), (v2, m2) = points
+            dv1x = v1["x"] - v0["x"]
+            dv1y = v1["y"] - v0["y"]
+            dv2x = v2["x"] - v0["x"]
+            dv2y = v2["y"] - v0["y"]
+            dm1x = m1["x"] - m0["x"]
+            dm1y = m1["y"] - m0["y"]
+            dm2x = m2["x"] - m0["x"]
+            dm2y = m2["y"] - m0["y"]
+            det = dv1x * dv2y - dv2x * dv1y
+            if abs(det) < 1e-9:
+                return None
+
+            a = (dm1x * dv2y - dm2x * dv1y) / det
+            b = (-dm1x * dv2x + dm2x * dv1x) / det
+            c = (dm1y * dv2y - dm2y * dv1y) / det
+            d = (-dm1y * dv2x + dm2y * dv1x) / det
+            tx = m0["x"] - (a * v0["x"] + b * v0["y"])
+            ty = m0["y"] - (c * v0["x"] + d * v0["y"])
+            x = a * normalized["x"] + b * normalized["y"] + tx
+            y = c * normalized["x"] + d * normalized["y"] + ty
+            if not (x == x and y == y):
+                return None
+            return {"x": x, "y": y}
+        except (AttributeError, KeyError, TypeError, ValueError, ZeroDivisionError):
+            return None
 
     @staticmethod
     def _normalize_position(value: Any) -> dict[str, int | float] | None:
