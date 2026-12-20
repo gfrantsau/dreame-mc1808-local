@@ -470,7 +470,7 @@ def test_docking_starts_map_probe_grace_and_requests_position(coordinator_module
     assert coord._docked_map_grace_until > time.monotonic()
 
 
-def test_docked_map_grace_probes_position_without_replacing_map(coordinator_module):
+def test_docked_map_grace_refreshes_full_map_without_persisting(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
     coord.data = {"status": 6, "charging_state": 1, "operating_mode": 2}
@@ -486,7 +486,7 @@ def test_docked_map_grace_probes_position_without_replacing_map(coordinator_modu
 
     run(coord._async_fast_map_refresh(None))
 
-    assert calls == [{"request_fresh_frame": True}]
+    assert calls == [{"persist_cache": False, "request_fresh_frame": True, "skip_if_busy": True}]
     assert coord._last_map_fetch == 0.0
 
 
