@@ -61,6 +61,7 @@ REQUIRED_PROPERTIES = ("battery", "status", "fault")
 # position marker tracks near-real-time (the cloud object is the only
 # source of coordinates on this model).
 MAP_FAST_INTERVAL = timedelta(seconds=3)
+MAP_SETTLE_DELAY = timedelta(seconds=8)
 # The movement trail must be built from fresh vacuum frames, not repeated downloads
 # of the same cloud object. Keep fresh-frame requests on the live 3-second cadence.
 CACHE_PERSIST_INTERVAL = timedelta(seconds=15)
@@ -99,6 +100,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._pending_map_refresh: tuple[bool, bool] | None = None
         self._map_tracking_active = False
         self._map_fast_mapping_active = False
+        self._settled_map_refresh_task: asyncio.Task | None = None
         self._map_object_name: str | None = None
         self._last_cache_persist = 0.0
         self.device_uid = client.cloud_device_id()
@@ -300,6 +302,14 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not active:
             return
 
+        try:
+            if int(data.get("status")) == 5:
+                # The MC1808 can expose an incomplete/intermediate map while
+                # returning to the dock. Keep the last stable raster until docking.
+                return
+        except (TypeError, ValueError):
+            pass
+
         now = time.monotonic()
         if now - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
             return
@@ -312,6 +322,28 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast map refresh failed: %s", err)
+
+    def _schedule_settled_map_refresh(self) -> None:
+        if self._settled_map_refresh_task is not None:
+            self._settled_map_refresh_task.cancel()
+        self._settled_map_refresh_task = self.hass.async_create_task(
+            self._async_settled_map_refresh()
+        )
+
+    async def _async_settled_map_refresh(self) -> None:
+        try:
+            await asyncio.sleep(MAP_SETTLE_DELAY.total_seconds())
+            await self.async_refresh_map(
+                persist_cache=True,
+                request_fresh_frame=True,
+                skip_if_busy=True,
+            )
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001
+            self.logger.debug("Settled map refresh failed: %s", err)
+        finally:
+            self._settled_map_refresh_task = None
 
     async def async_start_map_regeneration(self) -> None:
         """Start the robot's built-in fast-mapping mode to recreate a deleted map."""
@@ -418,10 +450,17 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 map_active != previous_map_active
                 or fast_mapping != previous_fast_mapping
             ):
-                self._schedule_map_refresh(
-                    request_fresh_frame=True,
-                    persist_cache=map_active,
-                )
+                if next_status == 5:
+                    # Do not publish a new raster while the vacuum is returning.
+                    # The last stable cleaning map remains authoritative.
+                    pass
+                elif next_status in (6,) or charging == 1:
+                    self._schedule_settled_map_refresh()
+                else:
+                    self._schedule_map_refresh(
+                        request_fresh_frame=True,
+                        persist_cache=map_active,
+                    )
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast status refresh failed: %s", err)
 
@@ -475,6 +514,9 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         for unsub in (self._fast_unsub, self._status_fast_unsub):
             if unsub:
                 unsub()
+        if self._settled_map_refresh_task is not None and hasattr(self._settled_map_refresh_task, "cancel"):
+            self._settled_map_refresh_task.cancel()
+            self._settled_map_refresh_task = None
         if self._map_refresh_task is not None and hasattr(self._map_refresh_task, "cancel"):
             self._map_refresh_task.cancel()
             self._map_refresh_task = None

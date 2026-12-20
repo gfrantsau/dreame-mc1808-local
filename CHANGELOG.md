@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.25]
+### Fixed
+- Stop automatic fresh-map polling while the MC1808 is returning to the dock, preventing incomplete intermediate map frames from replacing the last stable map.
+- Delay the final post-docking fresh-map request by 8 seconds and persist the settled result as the new stable map.
+- Added regression coverage for the returning-state map refresh path.
+
+
 ## [0.9.24]
 ### Fixed
 - Handle the MC1808 remote-control response error `byte indices must be integers or slices, not str` from python-miio without treating the movement command as failed.
