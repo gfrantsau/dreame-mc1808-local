@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.17]
+### Added
+- Added a dedicated Water tank binary sensor backed by MC1808 `clean.water-box` (SIID 18, PIID 9).
+- Interprets `0` as no water tank installed and `1` as the water tank installed.
+
 ## [0.9.14]
 ### Fixed
 - Fixed the Regenerate map button icon so Home Assistant displays the explicit map-path action icon.
