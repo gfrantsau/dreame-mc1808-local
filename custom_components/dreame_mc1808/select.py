@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from homeassistant.components.select import SelectEntity
+from homeassistant.helpers.entity import EntityCategory
 
 from .const import CLEAN_MODES, DOMAIN, SIID_CLEAN, WATER_LEVELS
 from .coordinator import Mc1808Coordinator
@@ -9,6 +10,7 @@ from .entity import Mc1808Entity
 
 class Mc1808WaterSelect(Mc1808Entity, SelectEntity):
     _attr_name = "Water level"
+    _attr_entity_category = EntityCategory.CONFIG
     _attr_options = list(WATER_LEVELS.values())
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
@@ -32,6 +34,7 @@ class Mc1808WaterSelect(Mc1808Entity, SelectEntity):
 
 class Mc1808CleaningModeSelect(Mc1808Entity, SelectEntity):
     _attr_name = "Cleaning mode"
+    _attr_entity_category = EntityCategory.CONFIG
     _attr_options = list(CLEAN_MODES.values())
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
