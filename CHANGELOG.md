@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.30]
+### Fixed
+- Keep requesting fresh map frames and robot coordinates for 30 seconds after the vacuum enters Docked.
+- Docked grace probes update the robot position without replacing the stable rendered room map with a transient docked raster.
+- Added regression coverage for the 30-second post-docking probe window.
+
+
 ## [0.9.29]
 ### Fixed
 - Removed the last stale call to the deleted movement-trail session API from the standard `vacuum.start` path.

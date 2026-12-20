@@ -61,6 +61,7 @@ REQUIRED_PROPERTIES = ("battery", "status", "fault")
 # position marker tracks near-real-time (the cloud object is the only
 # source of coordinates on this model).
 MAP_FAST_INTERVAL = timedelta(seconds=3)
+DOCKED_MAP_GRACE = timedelta(seconds=30)
 STATUS_FAST_INTERVAL = timedelta(seconds=3)
 MOVING_STATUSES = (1, 5)  # cleaning, returning
 STATUS_PROPERTIES = {
@@ -96,6 +97,8 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._pending_map_refresh: tuple[bool, bool] | None = None
         self._map_tracking_active = False
         self._map_fast_mapping_active = False
+        self._docked_map_grace_until = 0.0
+        self._last_docked_map_probe = 0.0
         self._map_object_name: str | None = None
         self.device_uid = client.cloud_device_id()
         self.direct_map = DirectDreameMap(
@@ -273,14 +276,21 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     async def _async_fast_map_refresh(self, _now) -> None:
         data = self.data or {}
+        now = time.monotonic()
+        status = data.get("status")
         active, _fast_mapping = self._map_tracking_state(
-            data.get("status"), data.get("charging_state"), data.get("operating_mode")
+            status, data.get("charging_state"), data.get("operating_mode")
         )
-        if not active:
+        docked_grace = (
+            int(status) == 6
+            and now < self._docked_map_grace_until
+        ) if isinstance(status, int) else False
+
+        if not active and not docked_grace:
             return
 
         try:
-            if int(data.get("status")) == 5:
+            if int(status) == 5:
                 # Keep the raster map stable while returning, but continue tracking
                 # the robot position from fresh cloud frames.
                 await self.async_refresh_map_position(request_fresh_frame=True)
@@ -288,7 +298,16 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         except (TypeError, ValueError):
             pass
 
-        now = time.monotonic()
+        if docked_grace:
+            if now - self._last_docked_map_probe < MAP_FAST_INTERVAL.total_seconds() - 1:
+                return
+            self._last_docked_map_probe = now
+            try:
+                await self.async_refresh_map_position(request_fresh_frame=True)
+            except Exception as err:  # noqa: BLE001
+                self.logger.debug("Docked map probe failed: %s", err)
+            return
+
         if now - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
             return
 
@@ -340,6 +359,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             )
             if not fresh:
                 return
+            previous_status = (self.data or {}).get("status")
             next_status = fresh.get("status")
             charging = fresh.get("charging_state")
             try:
@@ -356,6 +376,18 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             previous_fast_mapping = self._map_fast_mapping_active
             self._map_tracking_active = map_active
             self._map_fast_mapping_active = fast_mapping
+
+            now = time.monotonic()
+            if next_status == 6 and previous_status != 6:
+                self._docked_map_grace_until = now + DOCKED_MAP_GRACE.total_seconds()
+                self._last_docked_map_probe = now
+                try:
+                    await self.async_refresh_map_position(request_fresh_frame=True)
+                except Exception as err:  # noqa: BLE001
+                    self.logger.debug("Initial docked map probe failed: %s", err)
+            elif next_status != 6:
+                self._docked_map_grace_until = 0.0
+                self._last_docked_map_probe = 0.0
 
             self.async_set_updated_data({
                 **(self.data or {}),

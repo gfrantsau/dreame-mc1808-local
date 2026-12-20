@@ -126,6 +126,10 @@ def test_fast_map_refresh_interval_is_three_seconds(coordinator_module):
     assert coordinator_module.MAP_FAST_INTERVAL.total_seconds() == 3
 
 
+def test_docked_map_grace_is_thirty_seconds(coordinator_module):
+    assert coordinator_module.DOCKED_MAP_GRACE.total_seconds() == 30
+
+
 def test_fast_refresh_requests_a_fresh_map_frame_every_cycle(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
@@ -441,3 +445,63 @@ def test_fast_map_refresh_does_not_persist_full_map_every_frame(coordinator_modu
     run(coord.async_refresh_map(object_name="user/device/0", persist_cache=False))
     assert persisted == []
 
+
+
+def test_docking_starts_map_probe_grace_and_requests_position(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 5, "charging_state": 2, "operating_mode": 2}
+    calls = []
+
+    async def fake_refresh_position(**kwargs):
+        calls.append(kwargs)
+        return {"x": 1, "y": 2}
+
+    coord.async_refresh_map_position = fake_refresh_position
+    coord.client.get_properties = lambda properties: {
+        "status": 6,
+        "charging_state": 1,
+        "operating_mode": 2,
+    }
+
+    run(coord._async_fast_status_refresh(None))
+
+    assert calls == [{"request_fresh_frame": True}]
+    assert coord._docked_map_grace_until > time.monotonic()
+
+
+def test_docked_map_grace_probes_position_without_replacing_map(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 6, "charging_state": 1, "operating_mode": 2}
+    coord._docked_map_grace_until = time.monotonic() + 10
+    coord._last_docked_map_probe = 0.0
+    calls = []
+
+    async def fake_refresh_position(**kwargs):
+        calls.append(kwargs)
+        return {"x": 3, "y": 4}
+
+    coord.async_refresh_map_position = fake_refresh_position
+
+    run(coord._async_fast_map_refresh(None))
+
+    assert calls == [{"request_fresh_frame": True}]
+    assert coord._last_map_fetch == 0.0
+
+
+def test_docked_map_grace_stops_after_thirty_seconds(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 6, "charging_state": 1, "operating_mode": 2}
+    coord._docked_map_grace_until = time.monotonic() - 1
+    calls = []
+
+    async def fake_refresh_position(**kwargs):
+        calls.append(kwargs)
+
+    coord.async_refresh_map_position = fake_refresh_position
+
+    run(coord._async_fast_map_refresh(None))
+
+    assert calls == []
