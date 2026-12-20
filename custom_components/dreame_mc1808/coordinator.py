@@ -61,9 +61,6 @@ REQUIRED_PROPERTIES = ("battery", "status", "fault")
 # position marker tracks near-real-time (the cloud object is the only
 # source of coordinates on this model).
 MAP_FAST_INTERVAL = timedelta(seconds=3)
-# The movement trail must be built from fresh vacuum frames, not repeated downloads
-# of the same cloud object. Keep fresh-frame requests on the live 3-second cadence.
-CACHE_PERSIST_INTERVAL = timedelta(seconds=15)
 STATUS_FAST_INTERVAL = timedelta(seconds=3)
 MOVING_STATUSES = (1, 5)  # cleaning, returning
 STATUS_PROPERTIES = {
@@ -100,16 +97,12 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._map_tracking_active = False
         self._map_fast_mapping_active = False
         self._map_object_name: str | None = None
-        self._last_cache_persist = 0.0
         self.device_uid = client.cloud_device_id()
         self.direct_map = DirectDreameMap(
             hass, self.device_uid, cloud_username, cloud_password, cloud_server
         )
         self._fast_unsub = None
         self._status_fast_unsub = None
-        self._movement_session_active = False
-        self._movement_trail_recording_active = False
-        self._last_status_seen: int | None = None
         super().__init__(
             hass,
             logger=logging.getLogger(__name__),
@@ -133,31 +126,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             model=MODEL,
         )
 
-    def _movement_state(self) -> dict[str, Any]:
-        return {
-            "movement_trail": [list(point) for point in self.direct_map.movement_trail],
-            "movement_trail_session": self.direct_map.movement_trail_session,
-        }
-
-    def _publish_movement_state(self) -> None:
-        self.async_set_updated_data({**(self.data or {}), **self._movement_state()})
-
-    async def async_record_movement_position(
-        self, position: Any, *, force_persist: bool = False
-    ) -> bool:
-        changed = self.direct_map.append_movement_position(position)
-        if not changed:
-            return False
-        now = time.monotonic()
-        if force_persist or now - self._last_cache_persist >= CACHE_PERSIST_INTERVAL.total_seconds():
-            await self.direct_map.async_persist_cache()
-            self._last_cache_persist = now
-        self._publish_movement_state()
-        return True
-
     async def async_initialize_map(self) -> None:
-        await self.direct_map.async_initialize()
-        self._publish_movement_state()
         if self.direct_map.snapshot is None:
             try:
                 await self.async_refresh_map()
@@ -238,11 +207,8 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 raise
 
             self._last_map_fetch = time.monotonic()
-            if self._movement_trail_recording_active and snapshot.vacuum_position is not None:
-                await self.async_record_movement_position(snapshot.vacuum_position)
             data = dict(self.data or {})
             data["map_last_update"] = snapshot.fetched_at.isoformat()
-            data.update(self._movement_state())
             self.async_set_updated_data(data)
             return True
 
@@ -338,8 +304,6 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_start_map_regeneration(self) -> None:
         """Start the robot's built-in fast-mapping mode to recreate a deleted map."""
         self._map_object_name = None
-        self._movement_session_active = False
-        self._movement_trail_recording_active = False
         await self.hass.async_add_executor_job(
             self.client.call_action,
             SIID_CLEAN,
@@ -356,7 +320,6 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.client.call_action, SIID_CLEAN, VACUUM_AIID_START,
             [{"piid": 1, "value": CLEAN_MODE_ROOM}, {"piid": 21, "value": payload}],
         )
-        await self.async_begin_movement_session()
         await self.async_request_refresh()
 
     async def async_clean_zone(self, x1, y1, x2, y2, repeats=1, fan_speed=1, water_level=3) -> None:
@@ -368,7 +331,6 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.client.call_action, SIID_CLEAN, VACUUM_AIID_START,
             [{"piid": 1, "value": CLEAN_MODE_ZONE}, {"piid": 21, "value": payload}],
         )
-        await self.async_begin_movement_session()
         await self.async_request_refresh()
 
     async def _async_fast_status_refresh(self, _now) -> None:
@@ -384,9 +346,6 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 fast_mapping = int(fresh.get("operating_mode")) == CLEAN_MODE_FAST_MAPPING
             except (TypeError, ValueError):
                 fast_mapping = False
-            previous_status = self._last_status_seen
-            self._last_status_seen = next_status if isinstance(next_status, int) else previous_status
-
             map_status = next_status if isinstance(next_status, int) else (self.data or {}).get("status")
             map_charging = charging if isinstance(charging, int) else (self.data or {}).get("charging_state")
             map_operating_mode = fresh.get("operating_mode", (self.data or {}).get("operating_mode"))
@@ -398,42 +357,9 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._map_tracking_active = map_active
             self._map_fast_mapping_active = fast_mapping
 
-            if next_status == 5:
-                # Returning to the dock is part of the task lifecycle, but it is
-                # never part of the cleaning trail.
-                self._movement_trail_recording_active = False
-            elif next_status == 1:
-                if fast_mapping:
-                    # Fast mapping is map regeneration, not a cleaning session.
-                    # Never create/reset the movement-trail session while mapping.
-                    self._movement_session_active = False
-                    self._movement_trail_recording_active = False
-                else:
-                    if not self._movement_session_active:
-                        if previous_status in (3, 4) and self.direct_map.movement_trail_session:
-                            self._movement_session_active = True
-                        elif previous_status is None and self.direct_map.movement_trail_session:
-                            self._movement_session_active = True
-                        else:
-                            await self.async_begin_movement_session()
-
-                if not fast_mapping and not self._movement_trail_recording_active and self._is_direct_cleaning(fresh):
-                    self._movement_trail_recording_active = True
-                    if (
-                        self.direct_map.snapshot is not None
-                        and self.direct_map.snapshot.vacuum_position is not None
-                    ):
-                        await self.async_record_movement_position(
-                            self.direct_map.snapshot.vacuum_position,
-                            force_persist=True,
-                        )
-            elif next_status in (6,) or charging == 1:
-                await self.async_finish_movement_session()
-
             self.async_set_updated_data({
                 **(self.data or {}),
                 **fresh,
-                **self._movement_state(),
             })
 
             if (
@@ -455,52 +381,6 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                     )
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast status refresh failed: %s", err)
-
-    @staticmethod
-    def _is_direct_cleaning(data: dict[str, Any]) -> bool:
-        """Return True only after the current cleaning task has real progress."""
-        try:
-            status = int(data.get("status"))
-        except (TypeError, ValueError):
-            return False
-        if status != 1:
-            return False
-
-        for key in ("clean_area", "clean_status"):
-            try:
-                if float(data.get(key, 0) or 0) > 0:
-                    return True
-            except (TypeError, ValueError):
-                continue
-        return False
-
-    async def async_begin_movement_session(self) -> None:
-        self._movement_session_active = True
-        self._movement_trail_recording_active = False
-        self._map_object_name = None
-        self._last_map_request = 0.0
-        await self.direct_map.async_reset_movement_trail()
-        self._last_cache_persist = time.monotonic()
-        self._publish_movement_state()
-
-    async def async_finish_movement_session(self) -> None:
-        if not self._movement_session_active:
-            return
-        # Do not record the final position here: by the time the vacuum reports
-        # charging/returning, that position may already be on the dock. The
-        # trail must end at the last position recorded while actually cleaning.
-        self._movement_trail_recording_active = False
-        self._movement_session_active = False
-        snapshot = self.direct_map.snapshot
-        if (
-            snapshot is not None
-            and hasattr(snapshot, "raw_map")
-            and hasattr(snapshot, "image")
-            and hasattr(snapshot, "fetched_at")
-        ):
-            await self.direct_map.async_persist_cache()
-            self._last_cache_persist = time.monotonic()
-        self._publish_movement_state()
 
     async def async_will_remove_from_hass(self) -> None:
         for unsub in (self._fast_unsub, self._status_fast_unsub):
