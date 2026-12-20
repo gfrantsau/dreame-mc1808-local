@@ -176,6 +176,28 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self._entry.async_start_reauth(self.hass)
 
+    async def _async_request_fresh_map_frame_locked(self) -> bool:
+        try:
+            object_name, robot_time = await self.hass.async_add_executor_job(
+                request_map, self.client
+            )
+        except Exception as err:  # noqa: BLE001
+            self.logger.debug("MC1808 fresh map frame request failed: %s", err)
+            return False
+
+        self.last_map_request = robot_time
+        if object_name:
+            self._map_object_name = object_name
+        if robot_time is not None and self.data is not None:
+            data = dict(self.data)
+            data["map_robot_time"] = robot_time
+            self.async_set_updated_data(data)
+        return True
+
+    async def async_request_fresh_map_frame(self) -> bool:
+        async with self._map_refresh_lock:
+            return await self._async_request_fresh_map_frame_locked()
+
     async def async_refresh_map(
         self,
         object_name: str | None = None,
@@ -192,19 +214,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._map_object_name = object_name
 
             if request_fresh_frame:
-                try:
-                    fresh_object_name, robot_time = await self.hass.async_add_executor_job(
-                        request_map, self.client
-                    )
-                    self.last_map_request = robot_time
-                    if fresh_object_name:
-                        self._map_object_name = fresh_object_name
-                    if robot_time is not None and self.data is not None:
-                        data = dict(self.data)
-                        data["map_robot_time"] = robot_time
-                        self.async_set_updated_data(data)
-                except Exception as err:  # noqa: BLE001
-                    self.logger.debug("MC1808 fresh map frame request failed: %s", err)
+                await self._async_request_fresh_map_frame_locked()
 
             try:
                 snapshot = await self.direct_map.async_refresh(
@@ -306,21 +316,6 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_start_map_regeneration(self) -> None:
         """Start the robot's built-in fast-mapping mode to recreate a deleted map."""
         self._map_object_name = None
-        self._movement_session_active = False
-        self._movement_trail_recording_active = False
-        await self.hass.async_add_executor_job(
-            self.client.call_action,
-            SIID_CLEAN,
-            VACUUM_AIID_START,
-            [{"piid": 1, "value": CLEAN_MODE_FAST_MAPPING}],
-        )
-        await self.async_request_refresh()
-
-
-    async def async_start_map_regeneration(self) -> None:
-        """Start the robot's built-in fast-mapping mode to recreate a deleted map."""
-        self._map_object_name = None
-        self._last_map_request = 0.0
         self._movement_session_active = False
         self._movement_trail_recording_active = False
         await self.hass.async_add_executor_job(
