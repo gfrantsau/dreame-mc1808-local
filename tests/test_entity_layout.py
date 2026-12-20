@@ -94,3 +94,17 @@ def test_map_regeneration_button_is_a_configuration_entity():
     assert 'RegenerateMapButton' in button
     assert '_attr_entity_category = EntityCategory.CONFIG' in button
     assert '_attr_icon = "mdi:map-marker-path"' in button
+
+
+
+def test_water_tank_binary_sensor_is_exposed():
+    init = (COMP / "__init__.py").read_text()
+    coordinator = (COMP / "coordinator.py").read_text()
+    binary_sensor = (COMP / "binary_sensor.py").read_text()
+
+    assert "Platform.BINARY_SENSOR" in init
+    assert '"water_box": (SIID_CLEAN, 9)' in coordinator
+    assert "class Mc1808WaterTankSensor" in binary_sensor
+    assert '_attr_name = "Water tank"' in binary_sensor
+    assert "return int(self.coordinator.data.get(\"water_box\")) == 1" in binary_sensor
+    assert 'f"{coordinator.device_uid}_water_tank"' in binary_sensor
