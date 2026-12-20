@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.22]
+### Fixed
+- Persist the last valid robot position in Home Assistant storage so it remains available across map refreshes, restarts, and different clients.
+- Expose the persisted position and its timestamp on the map image entity for cross-device card rendering.
+
 ## [0.9.21]
 ### Fixed
 - Prevent the known `python-miio 0.5.12` response-decoding `UnboundLocalError` from breaking MC1808 remote-control actions.
