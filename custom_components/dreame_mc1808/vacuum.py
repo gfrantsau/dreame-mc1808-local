@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+import logging
 
 from homeassistant.components.vacuum import StateVacuumEntity, VacuumActivity, VacuumEntityFeature
 from homeassistant.helpers import entity_platform
@@ -17,6 +18,9 @@ from .coordinator import Mc1808Coordinator
 from .entity import Mc1808Entity
 from .map import request_map, update_map
 
+
+_LOGGER = logging.getLogger(__name__)
+_REMOTE_RESPONSE_DECODE_ERROR = "cannot access local variable 'decoded' where it is not associated with a value"
 
 
 class Mc1808Vacuum(Mc1808Entity, StateVacuumEntity):
@@ -80,7 +84,19 @@ class Mc1808Vacuum(Mc1808Entity, StateVacuumEntity):
         }
 
     async def _call(self, siid: int, aiid: int, params: list[Any] | None = None) -> None:
-        await self.hass.async_add_executor_job(self.coordinator.client.call_action, siid, aiid, params or [])
+        try:
+            await self.hass.async_add_executor_job(
+                self.coordinator.client.call_action, siid, aiid, params or []
+            )
+        except UnboundLocalError as err:
+            if siid != SIID_REMOTE or str(err) != _REMOTE_RESPONSE_DECODE_ERROR:
+                raise
+            _LOGGER.warning(
+                "MC1808 returned a malformed local response for remote control action %s.%s; "
+                "the command may still have been accepted by the vacuum",
+                siid,
+                aiid,
+            )
         await self.coordinator.async_request_refresh()
 
     async def async_start(self, **kwargs: Any) -> None:
