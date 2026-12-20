@@ -106,5 +106,7 @@ def test_water_tank_binary_sensor_is_exposed():
     assert '"water_box": (SIID_CLEAN, 9)' in coordinator
     assert "class Mc1808WaterTankSensor" in binary_sensor
     assert '_attr_name = "Water tank"' in binary_sensor
-    assert "return int(self.coordinator.data.get(\"water_box\")) == 1" in binary_sensor
+    assert 'value = int(self.coordinator.data.get("water_box"))' in binary_sensor
+    assert "if value not in (0, 1):" in binary_sensor
+    assert "return None" in binary_sensor
     assert 'f"{coordinator.device_uid}_water_tank"' in binary_sensor
