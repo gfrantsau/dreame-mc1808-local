@@ -80,31 +80,35 @@ def test_refresh_map_remembers_robot_returned_object_name(coordinator_module):
     assert requested == [("user/device/new-map", False)]
 
 
-def test_fast_mapping_refresh_uses_the_fresh_object_name(coordinator_module):
+def test_refresh_map_uses_the_fresh_object_name(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
-    coord.data = {"status": 1, "operating_mode": 21}
-    coord._movement_session_active = False
 
-    calls = []
+    requested = []
 
     def fake_request_map(client):
         return ("user/device/regenerated-map", 123456)
 
     async def fake_refresh(object_name=None, persist_cache=True):
-        calls.append((object_name, persist_cache))
+        requested.append((object_name, persist_cache))
+        return types.SimpleNamespace(
+            vacuum_position=None,
+            fetched_at=types.SimpleNamespace(isoformat=lambda: "2026-12-19T10:00:00+00:00"),
+        )
 
     async def fast_executor(func, *args):
         return func(*args)
 
     coord.hass.async_add_executor_job = fast_executor
     coordinator_module.request_map = fake_request_map
-    coord.async_refresh_map = fake_refresh
+    coord.direct_map.async_refresh = fake_refresh
 
-    run(coord._async_fast_map_refresh(None))
+    result = run(coord.async_refresh_map(request_fresh_frame=True, persist_cache=False))
 
-    assert calls == [("user/device/regenerated-map", False)]
+    assert result is True
+    assert requested == [("user/device/regenerated-map", False)]
     assert coord._map_object_name == "user/device/regenerated-map"
+    assert coord.last_map_request == 123456
 
 
 def test_fast_mapping_does_not_create_or_reset_movement_trail_session(coordinator_module):
@@ -148,39 +152,27 @@ def test_fast_map_refresh_interval_is_three_seconds(coordinator_module):
     assert coordinator_module.MAP_FAST_INTERVAL.total_seconds() == 3
 
 
-def test_fast_refresh_requests_fresh_map_frame_every_cycle(coordinator_module):
+def test_fast_refresh_requests_a_fresh_map_frame_every_cycle(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
 
     requested = []
-    request_calls = []
 
-    async def fake_refresh(object_name=None, persist_cache=True):
-        requested.append((object_name, persist_cache))
+    async def fake_refresh(**kwargs):
+        requested.append(kwargs)
+        return True
 
-    async def fast_executor(func, *args):
-        return func(*args)
-
-    def fake_request_map(client):
-        request_calls.append(1)
-        return ("user/device/0", 123456789)
-
-    coord.hass.async_add_executor_job = fast_executor
-    coordinator_module.request_map = fake_request_map
     coord.async_refresh_map = fake_refresh
-    coord.data = {"status": 1}
-    coord._movement_session_active = True
+    coord.data = {"status": 1, "charging_state": 2, "operating_mode": 2}
 
     run(coord._async_fast_map_refresh(None))
-    # Simulate the next 3-second live-map cycle so the fresh-frame cadence is
-    # tested independently from two immediate calls in the same event-loop turn.
-    coord._last_map_request = 0.0
+    coord._last_map_fetch = 0.0
     run(coord._async_fast_map_refresh(None))
 
-    assert request_calls == [1, 1]
-    assert requested == [("user/device/0", False), ("user/device/0", False)]
-    assert coord.data["map_robot_time"] == 123456789
-    assert coordinator_module.MAP_REQUEST_INTERVAL == coordinator_module.MAP_FAST_INTERVAL
+    assert requested == [
+        {"persist_cache": False, "request_fresh_frame": True, "skip_if_busy": True},
+        {"persist_cache": False, "request_fresh_frame": True, "skip_if_busy": True},
+    ]
 
 
 
