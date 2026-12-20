@@ -19,6 +19,7 @@ from .cloud_map import DirectDreameMap
 from .map import request_map
 from .const import (
     CLEAN_MODE_FAST_MAPPING, CLEAN_MODE_ROOM, CLEAN_MODE_ZONE, DOMAIN, MODEL, NAME,
+    REMOTE_CONTROL_MODE,
     SIID_AUDIO, SIID_BATTERY, SIID_CLEAN, SIID_DND, SIID_FILTER,
     SIID_MAIN_BRUSH, SIID_SIDE_BRUSH, SIID_TIME, SIID_VACUUM,
     VACUUM_AIID_START,
@@ -242,12 +243,17 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             status_code = None
 
         try:
-            fast_mapping = int(operating_mode) == CLEAN_MODE_FAST_MAPPING
+            operating_mode_code = int(operating_mode)
         except (TypeError, ValueError):
-            fast_mapping = False
+            operating_mode_code = None
+
+        fast_mapping = operating_mode_code == CLEAN_MODE_FAST_MAPPING
+        remote_control = operating_mode_code == REMOTE_CONTROL_MODE
 
         if fast_mapping:
             return True, True
+        if remote_control:
+            return True, False
 
         if status_code not in MOVING_STATUSES:
             return False, False
