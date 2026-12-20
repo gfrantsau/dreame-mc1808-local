@@ -7,7 +7,6 @@ from homeassistant.components.button import ButtonEntity
 from homeassistant.core import callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.entity import EntityCategory
-from homeassistant.util import dt as dt_util
 
 from .cleaning_controls import Mc1808CleanRoomsButton, Mc1808CleanZoneButton
 from .const import (
@@ -18,7 +17,6 @@ from .const import (
 )
 from .coordinator import Mc1808Coordinator
 from .entity import Mc1808Entity
-from .map import request_map
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -163,18 +161,8 @@ class RequestMapButton(BaseButton):
         if self._cooldown_active():
             _LOGGER.debug("MC1808 map request ignored during cooldown")
             return
-        object_name, robot_time = await self.hass.async_add_executor_job(
-            request_map, self.coordinator.client
-        )
-        if object_name:
-            self.coordinator._map_object_name = object_name
+        await self.coordinator.async_request_fresh_map_frame()
         self._last_request = time.monotonic()
-        self.coordinator.last_map_request = dt_util.utcnow()
-        if robot_time is not None:
-            self.coordinator.data = {
-                **(self.coordinator.data or {}),
-                "map_robot_time": robot_time,
-            }
         self.async_write_ha_state()
         self._unsub_refresh = async_call_later(self.hass, 8, self._delayed_refresh)
         self._unsub_cooldown = async_call_later(self.hass, self._COOLDOWN_SECONDS, self._cooldown_end)
