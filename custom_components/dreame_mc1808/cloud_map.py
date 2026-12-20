@@ -188,6 +188,30 @@ class DirectDreameMap:
             await self.async_persist_cache()
         return snapshot
 
+    async def async_refresh_position(self, object_name: str | None = None) -> dict[str, int | float] | None:
+        try:
+            raw = await self.cloud.async_get_map("0", object_name=object_name)
+            snapshot = await self.hass.async_add_executor_job(self._parse_raw_map, raw)
+        except Exception as err:  # noqa: BLE001
+            self.last_error = str(err)
+            raise
+
+        position = self._normalize_position(snapshot.vacuum_position)
+        if position is None or self.snapshot is None:
+            return position
+
+        self.snapshot.vacuum_position = position
+        if snapshot.charger is not None and self.snapshot.charger is None:
+            self.snapshot.charger = snapshot.charger
+
+        if position != self.last_robot_position:
+            self.last_robot_position = position
+            self.last_robot_position_updated_at = datetime.now(timezone.utc)
+            await self._async_persist_last_robot_position()
+
+        self.last_error = None
+        return position
+
     async def async_persist_cache(self) -> None:
         if self.snapshot is None:
             return

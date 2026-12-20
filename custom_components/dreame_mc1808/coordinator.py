@@ -196,6 +196,19 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.async_set_updated_data(data)
         return True
 
+    async def async_refresh_map_position(self, *, request_fresh_frame: bool = True) -> bool:
+        async with self._map_refresh_lock:
+            if request_fresh_frame:
+                await self._async_request_fresh_map_frame_locked()
+            position = await self.direct_map.async_refresh_position(
+                object_name=self._map_object_name,
+            )
+            data = dict(self.data or {})
+            data["vacuum_position"] = position
+            data["last_robot_position"] = self.direct_map.last_robot_position
+            self.async_set_updated_data(data)
+            return position is not None
+
     async def async_request_fresh_map_frame(self) -> bool:
         async with self._map_refresh_lock:
             return await self._async_request_fresh_map_frame_locked()
@@ -304,8 +317,9 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         try:
             if int(data.get("status")) == 5:
-                # The MC1808 can expose an incomplete/intermediate map while
-                # returning to the dock. Keep the last stable raster until docking.
+                # Keep the raster map stable while returning, but continue tracking
+                # the robot position from fresh cloud frames.
+                await self.async_refresh_map_position(request_fresh_frame=True)
                 return
         except (TypeError, ValueError):
             pass

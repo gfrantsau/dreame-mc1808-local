@@ -331,20 +331,21 @@ def test_fast_mapping_end_schedules_a_final_map_refresh(coordinator_module):
     assert scheduled == [{"request_fresh_frame": True, "persist_cache": False}]
 
 
-def test_fast_map_refresh_is_not_started_while_returning(coordinator_module):
+def test_fast_map_refresh_tracks_position_while_returning(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
     coord.data = {"status": 5, "charging_state": 2, "operating_mode": 2}
     coord._map_tracking_active = True
     refreshed = []
 
-    async def fake_refresh(**kwargs):
+    async def fake_refresh_position(**kwargs):
         refreshed.append(kwargs)
+        return True
 
-    coord.async_refresh_map = fake_refresh
+    coord.async_refresh_map_position = fake_refresh_position
     run(coord._async_fast_map_refresh(None))
 
-    assert refreshed == []
+    assert refreshed == [{"request_fresh_frame": True}]
 
 
 def test_fast_map_refresh_is_not_started_while_idle(coordinator_module):

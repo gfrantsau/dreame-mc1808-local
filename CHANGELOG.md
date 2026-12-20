@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.26]
+### Fixed
+- Continue updating only the robot position while returning to the dock, without replacing the stable raster map with intermediate frames.
+- Added regression coverage for live position tracking during return-to-dock.
+
+
 ## [0.9.25]
 ### Fixed
 - Stop automatic fresh-map polling while the MC1808 is returning to the dock, preventing incomplete intermediate map frames from replacing the last stable map.
