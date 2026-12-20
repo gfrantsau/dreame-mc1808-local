@@ -73,6 +73,7 @@ STATUS_PROPERTIES = {
     "charging_state": (SIID_BATTERY, 2),
     "clean_area": (SIID_CLEAN, 3),
     "clean_time": (SIID_CLEAN, 2),
+    "water_box": (SIID_CLEAN, 9),
     "clean_status": (SIID_CLEAN, 22),
     "operating_mode": (SIID_CLEAN, 1),
 }
