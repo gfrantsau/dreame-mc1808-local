@@ -3,7 +3,7 @@ from __future__ import annotations
 DOMAIN = "dreame_mc1808"
 NAME = "Dreame MC1808 Local"
 MODEL = "dreame.vacuum.mc1808"
-VERSION = "0.9.14"
+VERSION = "0.9.18"
 
 CONF_TOKEN = "token"
 CONF_POLL_INTERVAL = "poll_interval"
@@ -114,8 +114,7 @@ WORK_MODES = {
     13: "Remote control",
     14: "Sleep",
     15: "Self test",
-    16: "Factory function test",
-    17: "Standby",
+    16: "Standby",
     18: "Room clean",
     19: "Zone clean",
     20: "Spot clean",
