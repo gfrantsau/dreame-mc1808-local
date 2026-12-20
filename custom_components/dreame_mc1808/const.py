@@ -3,7 +3,7 @@ from __future__ import annotations
 DOMAIN = "dreame_mc1808"
 NAME = "Dreame MC1808 Local"
 MODEL = "dreame.vacuum.mc1808"
-VERSION = "0.9.23"
+VERSION = "0.9.24"
 
 CONF_TOKEN = "token"
 CONF_POLL_INTERVAL = "poll_interval"
