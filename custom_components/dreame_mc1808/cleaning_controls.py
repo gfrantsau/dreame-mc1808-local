@@ -8,6 +8,7 @@ from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.components.text import TextEntity, TextMode
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN
 from .coordinator import Mc1808Coordinator
@@ -65,6 +66,7 @@ def _current_water_level(coordinator: Mc1808Coordinator) -> int:
 
 class Mc1808RoomIdsText(Mc1808Entity, RestoreEntity, TextEntity):
     _attr_name = "Room IDs"
+    _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:format-list-numbered"
     _attr_mode = TextMode.TEXT
     _attr_native_max = 255
@@ -102,6 +104,7 @@ class Mc1808RoomIdsText(Mc1808Entity, RestoreEntity, TextEntity):
 
 class Mc1808ZoneCoordinatesText(Mc1808Entity, RestoreEntity, TextEntity):
     _attr_name = "Zone coordinates"
+    _attr_entity_category = EntityCategory.CONFIG
     _attr_icon = "mdi:vector-rectangle"
     _attr_mode = TextMode.TEXT
     _attr_native_max = 255
