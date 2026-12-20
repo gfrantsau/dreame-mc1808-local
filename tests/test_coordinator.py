@@ -387,10 +387,10 @@ def test_scheduled_map_refresh_starts_reauth_on_cloud_failure(coordinator_module
     sim = XiaomiSim("captcha")
     coord, entry = build(coordinator_module, sim)
 
-    async def fake_refresh(**kwargs):
+    async def fake_direct_refresh(**kwargs):
         raise ca.XiaomiCloudReauthRequired("captcha")
 
-    coord.async_refresh_map = fake_refresh
+    coord.direct_map.async_refresh = fake_direct_refresh
     run(coord._async_run_scheduled_map_refresh(request_fresh_frame=False, persist_cache=True))
 
     assert entry.reauth_calls == 1
