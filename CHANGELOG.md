@@ -1,6 +1,8 @@
 # Changelog
 
 ## [0.9.15]
+### Release
+- Centralized the persistent robot-position fallback in the integration for cross-device card consistency.
 ### Fixed
 - Persist the last valid robot position in Home Assistant storage so it remains available across map refreshes, restarts, and different clients.
 - Expose the persisted position and its timestamp on the map image entity for cross-device card rendering.
