@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.23]
+### Fixed
+- Persist the last robot position in raster/map coordinates alongside the vacuum coordinate.
+- Expose the persistent map-space position on the map image entity so Lovelace cards can restore an idle marker without re-fitting a vacuum-to-map transform after reload.
+- Add regression coverage for map-space persistence and calibration changes.
+
 ## [0.9.22]
 ### Fixed
 - Persist the last valid robot position in Home Assistant storage so it remains available across map refreshes, restarts, and different clients.
