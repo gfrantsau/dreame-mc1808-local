@@ -28,7 +28,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_dispatch' && github.ref || github.event.ref }}
+          ref: ${{ github.sha }}
           fetch-depth: 1
 
       - name: Resolve release version
@@ -99,7 +99,14 @@ jobs:
           if gh release view "$TAG_NAME" --repo "$REPOSITORY" >/dev/null 2>&1; then
             echo "Release $TAG_NAME already exists."
           else
-            gh release create "$TAG_NAME"               --repo "$REPOSITORY"               --target "$TARGET_SHA"               --title "Release $TAG_NAME"               --generate-notes
+            if ! gh release create "$TAG_NAME" --repo "$REPOSITORY" --target "$TARGET_SHA" --title "Release $TAG_NAME" --generate-notes; then
+              if gh release view "$TAG_NAME" --repo "$REPOSITORY" >/dev/null 2>&1; then
+                echo "Release $TAG_NAME was created by another workflow run."
+              else
+                echo "Unable to create release $TAG_NAME."
+                exit 1
+              fi
+            fi
           fi
 
       - name: Delete temporary release branch
@@ -113,4 +120,8 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          gh api --method DELETE "repos/$REPOSITORY/git/refs/heads/$BRANCH_NAME"
+          if gh api "repos/$REPOSITORY/git/ref/heads/$BRANCH_NAME" >/dev/null 2>&1; then
+            gh api --method DELETE "repos/$REPOSITORY/git/refs/heads/$BRANCH_NAME"
+          else
+            echo "Release branch $BRANCH_NAME is already deleted."
+          fi
