@@ -91,6 +91,57 @@ def _coordinator(coord_mod):
     return coord_mod.Mc1808Coordinator(FakeHass(XiaomiSim()), client, 10, "u@x.y", "pw", "ru", None), client
 
 
+
+def test_remote_control_ignores_known_miio_decode_error():
+    coord_mod, vac_mod = _setup()
+
+    class RemoteErrorClient(CapturingClient):
+        def call_action(self, siid, aiid, params=None):
+            self.calls.append((siid, aiid, params or []))
+            if siid == vac_mod.SIID_REMOTE:
+                raise UnboundLocalError(
+                    "cannot access local variable 'decoded' where it is not associated with a value"
+                )
+
+    client = RemoteErrorClient()
+    coord = coord_mod.Mc1808Coordinator(
+        FakeHass(XiaomiSim()), client, 10, "u@x.y", "pw", "ru", None
+    )
+    vac = vac_mod.Mc1808Vacuum(coord)
+    vac.hass = coord.hass
+
+    run(vac.async_remote_start("0", "0"))
+
+    assert client.calls == [(vac_mod.SIID_REMOTE, vac_mod.REMOTE_AIID_START, [
+        {"piid": 1, "value": "0"},
+        {"piid": 2, "value": "0"},
+    ])]
+
+
+def test_non_remote_unbound_local_error_is_not_suppressed():
+    coord_mod, vac_mod = _setup()
+
+    class BrokenClient(CapturingClient):
+        def call_action(self, siid, aiid, params=None):
+            raise UnboundLocalError(
+                "cannot access local variable 'decoded' where it is not associated with a value"
+            )
+
+    client = BrokenClient()
+    coord = coord_mod.Mc1808Coordinator(
+        FakeHass(XiaomiSim()), client, 10, "u@x.y", "pw", "ru", None
+    )
+    vac = vac_mod.Mc1808Vacuum(coord)
+    vac.hass = coord.hass
+
+    try:
+        run(vac.async_stop())
+    except UnboundLocalError:
+        pass
+    else:
+        raise AssertionError("Non-remote UnboundLocalError must propagate")
+
+
 def test_pause_uses_vacuum_stop_sweeping_and_stop_uses_clean_stop():
     coord_mod, vac_mod = _setup()
     coord, client = _coordinator(coord_mod)
