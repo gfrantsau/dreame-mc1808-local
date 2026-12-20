@@ -29,11 +29,19 @@ def test_cleaning_controls_use_persistent_restore_state():
 
 def test_expected_entity_categories_are_present():
     sensor = (COMP / "sensor.py").read_text()
+    select = (COMP / "select.py").read_text()
+    number = (COMP / "number.py").read_text()
     text = (COMP / "text.py").read_text()
+    switch = (COMP / "switch.py").read_text()
+    button = (COMP / "button.py").read_text()
     time = (COMP / "time.py").read_text()
 
     assert sensor.count("EntityCategory.DIAGNOSTIC") >= 1
+    assert "EntityCategory.CONFIG" in select
+    assert "EntityCategory.CONFIG" in number
     assert "EntityCategory.CONFIG" in text
+    assert "EntityCategory.CONFIG" in switch
+    assert "EntityCategory.CONFIG" in button
     assert "EntityCategory.CONFIG" in time
 
 
@@ -60,6 +68,10 @@ def test_removed_duplicate_configuration_and_diagnostic_entities():
     assert 'SensorSpec("warn_code"' not in sensor
     assert "_voice_package_text" in init
     assert "_warn_code" in init
+    assert "_set_voice" in init
+    assert "_clean_status" in init
+    assert 'SensorSpec("clean_status"' not in sensor
+    assert "SetVoiceButton" not in (COMP / "button.py").read_text()
 
 
 def test_room_ids_has_explicit_icon():
@@ -67,8 +79,9 @@ def test_room_ids_has_explicit_icon():
     assert '_attr_icon = "mdi:format-list-numbered"' in code
 
 
-def test_map_regeneration_button_is_a_control_entity():
+def test_map_regeneration_button_is_a_configuration_entity():
     button = (COMP / "button.py").read_text()
     assert 'Regenerate map' in button
     assert 'RegenerateMapButton' in button
+    assert '_attr_entity_category = EntityCategory.CONFIG' in button
     assert '_attr_icon = "mdi:map-marker-path"' in button
