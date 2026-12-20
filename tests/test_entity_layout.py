@@ -27,6 +27,13 @@ def test_cleaning_controls_use_persistent_restore_state():
     assert "async_clean_rooms" in code
     assert "async_clean_zone" in code
 
+def test_vacuum_is_the_device_main_entity():
+    entity = (COMP / "entity.py").read_text()
+    vacuum = (COMP / "vacuum.py").read_text()
+
+    assert '_attr_has_entity_name = True' in entity
+    assert '_attr_name = "Vacuum"' not in vacuum
+
 
 def test_expected_entity_categories_are_present():
     sensor = (COMP / "sensor.py").read_text()
