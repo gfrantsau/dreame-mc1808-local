@@ -32,6 +32,7 @@ def test_expected_entity_categories_are_present():
     sensor = (COMP / "sensor.py").read_text()
     select = (COMP / "select.py").read_text()
     number = (COMP / "number.py").read_text()
+    cleaning_controls = (COMP / "cleaning_controls.py").read_text()
     text = (COMP / "text.py").read_text()
     switch = (COMP / "switch.py").read_text()
     button = (COMP / "button.py").read_text()
