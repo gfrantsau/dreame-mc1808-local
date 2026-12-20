@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.29]
+### Fixed
+- Removed the last stale call to the deleted movement-trail session API from the standard `vacuum.start` path.
+- Added regression coverage so standard starts remain independent from the removed trail lifecycle.
+
+
 ## [0.9.28]
 ### Removed
 - Removed the unused canonical movement trail and movement-trail session from the integration, including persistent cache storage, lifecycle tracking, and map-image attributes.

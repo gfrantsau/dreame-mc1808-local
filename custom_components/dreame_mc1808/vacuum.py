@@ -113,7 +113,6 @@ class Mc1808Vacuum(Mc1808Entity, StateVacuumEntity):
             VACUUM_AIID_START,
             [{"piid": 1, "value": CLEAN_MODE_WHOLE}],
         )
-        await self.coordinator.async_begin_movement_session()
         await self.coordinator.async_request_refresh()
 
     async def async_pause(self) -> None:

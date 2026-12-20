@@ -200,3 +200,9 @@ def test_zone_payload_is_flat_and_room_payload_uses_selects():
     run(coord.async_clean_rooms([4, 6], repeats=1, fan_speed=2, water_level=3))
     payload = json.loads(client.calls[-1][2][1]["value"])
     assert payload == {"selects": [[4, 1, 2, 3, 1], [6, 1, 2, 3, 1]]}
+
+
+def test_vacuum_source_has_no_removed_movement_session_api():
+    source = (Path(__file__).parents[1] / "custom_components" / "dreame_mc1808" / "vacuum.py").read_text()
+    assert "async_begin_movement_session" not in source
+    assert "async_finish_movement_session" not in source
