@@ -55,7 +55,7 @@ both, or neither.
 
 | Option | Meaning |
 | --- | --- |
-| Status polling interval | How often robot status is read over the LAN: 5-120 s, default 10 s. Lower = faster updates, more network/robot load. The map is refreshed separately about once a minute and via the *Refresh map* button. |
+| Status polling interval | How often robot status is read over the LAN: 5-120 s, default 10 s. Lower = faster updates, more network/robot load. The map is refreshed every 3 seconds while cleaning, returning, fast mapping, or manual remote control, plus on activity transitions and via the *Refresh map* button. No idle minute-by-minute cloud map polling is performed. |
 | Xiaomi account / password / region | Changing them triggers a new Xiaomi login (captcha / e-mail code may be requested). Changing only the polling interval does not. |
 
 ## How the Xiaomi login behaves
@@ -98,7 +98,7 @@ Room IDs for `vacuum.clean_rooms` are also available in the map entity's `rooms`
 
 | Symptom | What to do |
 | --- | --- |
-| Map entity is *unavailable* | Normal until the first map arrives (about a minute after start). Check the `map_error` attribute. |
+| Map entity is *unavailable* | The first map is fetched during integration startup when no cached map is available. If it remains unavailable, check the `map_error` attribute. |
 | "Xiaomi Cloud rejected the account or password" | Check account/password and that the **region** matches where the robot is registered. |
 | "Xiaomi refused to send the verification e-mail" | Wait a few minutes (rate limit) and retry. |
 | "...unsupported verification method" | Xiaomi offered SMS only; confirm the login in the Mi Home app first. |
