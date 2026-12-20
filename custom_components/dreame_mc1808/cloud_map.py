@@ -16,7 +16,6 @@ from .const import MODEL
 
 _STORE_VERSION = 2
 _POSITION_STORE_VERSION = 1
-_MOVEMENT_TRAIL_MAX_POINTS = 2400
 
 
 @dataclass(slots=True)
@@ -58,8 +57,6 @@ class DirectDreameMap:
         self.last_robot_position_updated_at: datetime | None = None
         self.last_robot_map_position: dict[str, int | float] | None = None
         self.last_robot_map_position_updated_at: datetime | None = None
-        self.movement_trail: list[list[int]] = []
-        self.movement_trail_session: str | None = None
         self._stable_charger: dict[str, Any] | list[Any] | None = None
 
     async def async_initialize(self) -> None:
@@ -131,10 +128,7 @@ class DirectDreameMap:
                 map_name=cached.get("map_name"),
                 calibration_points=calibration_points,
             )
-            self.movement_trail = self._normalize_trail(cached.get("movement_trail"))
             self._stable_charger = self.snapshot.charger
-            session = cached.get("movement_trail_session")
-            self.movement_trail_session = str(session) if session else None
         except Exception:
             self.snapshot = None
 
@@ -235,39 +229,6 @@ class DirectDreameMap:
             ),
         })
 
-    async def async_reset_movement_trail(self, start_position: Any | None = None) -> None:
-        """Start a new canonical trail session and optionally record its first real point."""
-        self.movement_trail = []
-        self.movement_trail_session = datetime.now(timezone.utc).isoformat()
-        if start_position is not None:
-            self.append_movement_position(start_position)
-        await self.async_persist_cache()
-
-    def append_movement_position(self, position: Any) -> bool:
-        if isinstance(position, dict):
-            x = position.get("x")
-            y = position.get("y")
-        elif isinstance(position, (list, tuple)) and len(position) >= 2:
-            x, y = position[0], position[1]
-        else:
-            return False
-        try:
-            point = [int(round(float(x))), int(round(float(y)))]
-        except (TypeError, ValueError):
-            return False
-        if self.movement_trail and self.movement_trail[-1] == point:
-            return False
-        self.movement_trail.append(point)
-        if len(self.movement_trail) > _MOVEMENT_TRAIL_MAX_POINTS:
-            del self.movement_trail[:len(self.movement_trail) - _MOVEMENT_TRAIL_MAX_POINTS]
-        return True
-
-    async def async_record_movement_position(self, position: Any) -> bool:
-        changed = self.append_movement_position(position)
-        if changed:
-            await self.async_persist_cache()
-        return changed
-
     def _cache_payload(self) -> dict[str, Any]:
         if self.snapshot is None:
             return {}
@@ -280,8 +241,6 @@ class DirectDreameMap:
             "charger": self.snapshot.charger,
             "map_name": self.snapshot.map_name,
             "calibration_points": self.snapshot.calibration_points,
-            "movement_trail": self.movement_trail,
-            "movement_trail_session": self.movement_trail_session,
             "last_robot_position": self.last_robot_position,
             "last_robot_position_updated_at": (
                 self.last_robot_position_updated_at.isoformat()
@@ -358,22 +317,6 @@ class DirectDreameMap:
         if not (x_value == x_value and y_value == y_value):
             return None
         return {"x": x_value, "y": y_value}
-
-    @staticmethod
-    def _normalize_trail(value: Any) -> list[list[int]]:
-        if not isinstance(value, list):
-            return []
-        result: list[list[int]] = []
-        for point in value:
-            if not isinstance(point, (list, tuple)) or len(point) < 2:
-                continue
-            try:
-                result.append([int(round(float(point[0]))), int(round(float(point[1])))])
-            except (TypeError, ValueError):
-                continue
-        if len(result) > _MOVEMENT_TRAIL_MAX_POINTS:
-            result = result[-_MOVEMENT_TRAIL_MAX_POINTS:]
-        return result
 
     def _parse_raw_map(self, raw: bytes) -> MapSnapshot:
         from vacuum_map_parser_base.config.color import ColorsPalette, SupportedColor
