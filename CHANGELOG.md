@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.24]
+### Fixed
+- Handle the MC1808 remote-control response error `byte indices must be integers or slices, not str` from python-miio without treating the movement command as failed.
+- Added regression coverage for the malformed remote-control response.
+- Made release automation safe when duplicate release workflow runs occur after a temporary release branch has already been deleted.
+
+
 ## [0.9.23]
 ### Fixed
 - Persist the last robot position in raster/map coordinates alongside the vacuum coordinate.
