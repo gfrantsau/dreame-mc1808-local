@@ -15,6 +15,7 @@ from .cloud_auth import XiaomiCloudClient
 from .const import MODEL
 
 _STORE_VERSION = 2
+_POSITION_STORE_VERSION = 1
 _MOVEMENT_TRAIL_MAX_POINTS = 2400
 
 
@@ -48,13 +49,30 @@ class DirectDreameMap:
         self.model = model
         self.cloud = XiaomiCloudClient(hass, self.device_id, username, password, server)
         self.store = Store(hass, _STORE_VERSION, f"dreame_mc1808.map_cache.{self.device_id}")
+        self.position_store = Store(
+            hass, _POSITION_STORE_VERSION, f"dreame_mc1808.robot_position.{self.device_id}"
+        )
         self.snapshot: MapSnapshot | None = None
         self.last_error: str | None = None
+        self.last_robot_position: dict[str, int | float] | None = None
+        self.last_robot_position_updated_at: datetime | None = None
         self.movement_trail: list[list[int]] = []
         self.movement_trail_session: str | None = None
         self._stable_charger: dict[str, Any] | list[Any] | None = None
 
     async def async_initialize(self) -> None:
+        position_cached = await self.position_store.async_load()
+        if isinstance(position_cached, dict):
+            position = self._normalize_position(position_cached.get("position"))
+            if position is not None:
+                self.last_robot_position = position
+                updated_at = position_cached.get("updated_at")
+                if isinstance(updated_at, str):
+                    try:
+                        self.last_robot_position_updated_at = datetime.fromisoformat(updated_at)
+                    except ValueError:
+                        self.last_robot_position_updated_at = None
+
         cached = await self.store.async_load()
         if not isinstance(cached, dict):
             return
@@ -66,13 +84,19 @@ class DirectDreameMap:
             raw = base64.b64decode(cached["raw_map"])
             image = base64.b64decode(cached["image"])
             fetched_at = datetime.fromisoformat(cached["fetched_at"])
+            cached_position = self._normalize_position(cached.get("vacuum_position"))
+            if self.last_robot_position is None and cached_position is not None:
+                self.last_robot_position = cached_position
+                self.last_robot_position_updated_at = fetched_at
+                await self._async_persist_last_robot_position()
+
             self.snapshot = MapSnapshot(
                 image=image,
                 raw_map=raw,
                 fetched_at=fetched_at,
                 source="cache",
                 rooms=cached.get("rooms", []),
-                vacuum_position=cached.get("vacuum_position"),
+                vacuum_position=cached_position,
                 charger=cached.get("charger"),
                 map_name=cached.get("map_name"),
                 calibration_points=calibration_points,
@@ -105,6 +129,15 @@ class DirectDreameMap:
             self._stable_charger = snapshot.charger
         elif self._stable_charger is not None:
             snapshot.charger = self._stable_charger
+
+        position = self._normalize_position(snapshot.vacuum_position)
+        if position is not None:
+            snapshot.vacuum_position = position
+            if position != self.last_robot_position:
+                self.last_robot_position = position
+                self.last_robot_position_updated_at = snapshot.fetched_at
+                await self._async_persist_last_robot_position()
+
         self.snapshot = snapshot
         self.last_error = None
         if persist_cache:
@@ -115,6 +148,18 @@ class DirectDreameMap:
         if self.snapshot is None:
             return
         await self.store.async_save(self._cache_payload())
+
+    async def _async_persist_last_robot_position(self) -> None:
+        if self.last_robot_position is None:
+            return
+        await self.position_store.async_save({
+            "position": self.last_robot_position,
+            "updated_at": (
+                self.last_robot_position_updated_at.isoformat()
+                if self.last_robot_position_updated_at is not None
+                else None
+            ),
+        })
 
     async def async_reset_movement_trail(self, start_position: Any | None = None) -> None:
         """Start a new canonical trail session and optionally record its first real point."""
@@ -163,7 +208,31 @@ class DirectDreameMap:
             "calibration_points": self.snapshot.calibration_points,
             "movement_trail": self.movement_trail,
             "movement_trail_session": self.movement_trail_session,
+            "last_robot_position": self.last_robot_position,
+            "last_robot_position_updated_at": (
+                self.last_robot_position_updated_at.isoformat()
+                if self.last_robot_position_updated_at is not None
+                else None
+            ),
         }
+
+    @staticmethod
+    def _normalize_position(value: Any) -> dict[str, int | float] | None:
+        if isinstance(value, dict):
+            x = value.get("x")
+            y = value.get("y")
+        elif isinstance(value, (list, tuple)) and len(value) >= 2:
+            x, y = value[0], value[1]
+        else:
+            return None
+        try:
+            x_value = float(x)
+            y_value = float(y)
+        except (TypeError, ValueError):
+            return None
+        if not (x_value == x_value and y_value == y_value):
+            return None
+        return {"x": x_value, "y": y_value}
 
     @staticmethod
     def _normalize_trail(value: Any) -> list[list[int]]:
