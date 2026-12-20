@@ -33,7 +33,6 @@ SENSORS = (
     SensorSpec("total_clean_time", "Total cleaning time", UnitOfTime.MINUTES),
     SensorSpec("total_clean_times", "Total cleaning count"),
     SensorSpec("total_clean_area", "Total cleaning area", UnitOfArea.SQUARE_METERS, SensorDeviceClass.AREA),
-    SensorSpec("clean_status", "Cleaning progress", PERCENTAGE),
     SensorSpec("life_main_brush", "Main brush life", PERCENTAGE),
     SensorSpec("life_side_brush", "Side brush life", PERCENTAGE),
     SensorSpec("life_filter", "Filter life", PERCENTAGE),
