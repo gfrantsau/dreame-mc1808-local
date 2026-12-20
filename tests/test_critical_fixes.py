@@ -118,6 +118,32 @@ def test_remote_control_ignores_known_miio_decode_error():
     ])]
 
 
+
+def test_remote_control_ignores_miio_bytes_type_error():
+    coord_mod, vac_mod = _setup()
+
+    class RemoteTypeErrorClient(CapturingClient):
+        def call_action(self, siid, aiid, params=None):
+            self.calls.append((siid, aiid, params or []))
+            if siid == vac_mod.SIID_REMOTE:
+                raise TypeError("byte indices must be integers or slices, not str")
+
+    client = RemoteTypeErrorClient()
+    coord = coord_mod.Mc1808Coordinator(
+        FakeHass(XiaomiSim()), client, 10, "u@x.y", "pw", "ru", None
+    )
+    vac = vac_mod.Mc1808Vacuum(coord)
+    vac.hass = coord.hass
+
+    run(vac.async_remote_move(200, 0))
+
+    assert client.calls == [(vac_mod.SIID_REMOTE, vac_mod.REMOTE_AIID_START, [
+        {"piid": 1, "value": "0"},
+        {"piid": 2, "value": "200"},
+    ])]
+
+
+
 def test_non_remote_unbound_local_error_is_not_suppressed():
     coord_mod, vac_mod = _setup()
 
