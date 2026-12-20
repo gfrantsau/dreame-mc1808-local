@@ -136,6 +136,7 @@ class Mc1808ZoneCoordinatesText(Mc1808Entity, RestoreEntity, TextEntity):
 
 
 class _BaseRepeatsNumber(Mc1808Entity, RestoreEntity, NumberEntity):
+    _attr_entity_category = EntityCategory.CONFIG
     _attr_native_min_value = 1
     _attr_native_max_value = 5
     _attr_native_step = 1
