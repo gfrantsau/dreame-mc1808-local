@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN, SIID_CLEAN, SIID_DND
 from .coordinator import Mc1808Coordinator
@@ -9,6 +10,7 @@ from .entity import Mc1808Entity
 
 class Mc1808DndSwitch(Mc1808Entity, SwitchEntity):
     _attr_name = "Do not disturb"
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
@@ -30,6 +32,7 @@ class Mc1808DndSwitch(Mc1808Entity, SwitchEntity):
 
 class Mc1808SaveMapSwitch(Mc1808Entity, SwitchEntity):
     _attr_name = "Save map mode"
+    _attr_entity_category = EntityCategory.CONFIG
 
     def __init__(self, coordinator: Mc1808Coordinator) -> None:
         super().__init__(coordinator)
