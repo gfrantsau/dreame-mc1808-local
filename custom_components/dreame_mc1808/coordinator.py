@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from datetime import timedelta
@@ -56,7 +57,6 @@ PROPERTIES: dict[str, tuple[int, int]] = {
 }
 
 REQUIRED_PROPERTIES = ("battery", "status", "fault")
-MAP_POLL_INTERVAL = timedelta(seconds=60)
 # While the robot is moving, poll the cloud map much more often so the
 # position marker tracks near-real-time (the cloud object is the only
 # source of coordinates on this model).
@@ -95,14 +95,16 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._entry = entry
         self._reauth_started = False
         self._last_map_fetch = 0.0
-        self._last_map_request = 0.0
+        self._map_refresh_lock = asyncio.Lock()
+        self._map_refresh_task: asyncio.Task | None = None
+        self._map_tracking_active = False
+        self._map_fast_mapping_active = False
         self._map_object_name: str | None = None
         self._last_cache_persist = 0.0
         self.device_uid = client.cloud_device_id()
         self.direct_map = DirectDreameMap(
             hass, self.device_uid, cloud_username, cloud_password, cloud_server
         )
-        self._map_unsub = None
         self._fast_unsub = None
         self._status_fast_unsub = None
         self._movement_session_active = False
@@ -114,9 +116,6 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             name=NAME,
             update_interval=timedelta(seconds=poll_interval),
             config_entry=entry,
-        )
-        self._map_unsub = async_track_time_interval(
-            hass, self._async_periodic_map_refresh, MAP_POLL_INTERVAL
         )
         self._fast_unsub = async_track_time_interval(
             hass, self._async_fast_map_refresh, MAP_FAST_INTERVAL
@@ -178,71 +177,120 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._entry.async_start_reauth(self.hass)
 
     async def async_refresh_map(
-        self, object_name: str | None = None, *, persist_cache: bool = True
-    ) -> None:
-        if object_name:
-            self._map_object_name = object_name
-        object_name = object_name or self._map_object_name
-        try:
-            snapshot = await self.direct_map.async_refresh(
-                object_name=object_name, persist_cache=persist_cache
-            )
-        except XiaomiCloudReauthRequired as err:
-            self._async_start_cloud_reauth(err)
-            raise
-        self._last_map_fetch = time.monotonic()
-        if self._movement_trail_recording_active and snapshot.vacuum_position is not None:
-            await self.async_record_movement_position(snapshot.vacuum_position)
-        data = dict(self.data or {})
-        data["map_last_update"] = snapshot.fetched_at.isoformat()
-        data.update(self._movement_state())
-        self.async_set_updated_data(data)
+        self,
+        object_name: str | None = None,
+        *,
+        persist_cache: bool = True,
+        request_fresh_frame: bool = False,
+        skip_if_busy: bool = False,
+    ) -> bool:
+        if skip_if_busy and self._map_refresh_lock.locked():
+            return False
 
-    async def _async_periodic_map_refresh(self, _now) -> None:
-        try:
-            await self.async_refresh_map()
-        except Exception as err:  # noqa: BLE001
-            self.logger.debug("Periodic direct map refresh failed: %s", err)
+        async with self._map_refresh_lock:
+            if object_name:
+                self._map_object_name = object_name
 
-    async def _async_fast_map_refresh(self, _now) -> None:
-        data = self.data or {}
-        status = data.get("status")
-        operating_mode = data.get("operating_mode")
+            if request_fresh_frame:
+                try:
+                    fresh_object_name, robot_time = await self.hass.async_add_executor_job(
+                        request_map, self.client
+                    )
+                    self.last_map_request = robot_time
+                    if fresh_object_name:
+                        self._map_object_name = fresh_object_name
+                    if robot_time is not None and self.data is not None:
+                        data = dict(self.data)
+                        data["map_robot_time"] = robot_time
+                        self.async_set_updated_data(data)
+                except Exception as err:  # noqa: BLE001
+                    self.logger.debug("MC1808 fresh map frame request failed: %s", err)
+
+            try:
+                snapshot = await self.direct_map.async_refresh(
+                    object_name=self._map_object_name, persist_cache=persist_cache
+                )
+            except XiaomiCloudReauthRequired as err:
+                self._async_start_cloud_reauth(err)
+                raise
+
+            self._last_map_fetch = time.monotonic()
+            if self._movement_trail_recording_active and snapshot.vacuum_position is not None:
+                await self.async_record_movement_position(snapshot.vacuum_position)
+            data = dict(self.data or {})
+            data["map_last_update"] = snapshot.fetched_at.isoformat()
+            data.update(self._movement_state())
+            self.async_set_updated_data(data)
+            return True
+
+    def _map_tracking_state(
+        self, status: Any, charging_state: Any, operating_mode: Any
+    ) -> tuple[bool, bool]:
+        try:
+            status_code = int(status)
+        except (TypeError, ValueError):
+            status_code = None
+
         try:
             fast_mapping = int(operating_mode) == CLEAN_MODE_FAST_MAPPING
         except (TypeError, ValueError):
             fast_mapping = False
-        if status not in MOVING_STATUSES and not fast_mapping:
+
+        if fast_mapping:
+            return True, True
+
+        if status_code not in MOVING_STATUSES:
+            return False, False
+
+        try:
+            charging_code = int(charging_state)
+        except (TypeError, ValueError):
+            charging_code = None
+
+        return charging_code != 1, False
+
+    async def _async_run_scheduled_map_refresh(
+        self, *, request_fresh_frame: bool, persist_cache: bool
+    ) -> None:
+        try:
+            await self.async_refresh_map(
+                persist_cache=persist_cache,
+                request_fresh_frame=request_fresh_frame,
+            )
+        except Exception as err:  # noqa: BLE001
+            self.logger.debug("Scheduled direct map refresh failed: %s", err)
+        finally:
+            self._map_refresh_task = None
+
+    def _schedule_map_refresh(
+        self, *, request_fresh_frame: bool, persist_cache: bool
+    ) -> None:
+        if self._map_refresh_task is not None:
             return
-        if not self._movement_session_active and not fast_mapping:
+        self._map_refresh_task = self.hass.async_create_task(
+            self._async_run_scheduled_map_refresh(
+                request_fresh_frame=request_fresh_frame,
+                persist_cache=persist_cache,
+            )
+        )
+
+    async def _async_fast_map_refresh(self, _now) -> None:
+        data = self.data or {}
+        active, _fast_mapping = self._map_tracking_state(
+            data.get("status"), data.get("charging_state"), data.get("operating_mode")
+        )
+        if not active:
             return
+
         now = time.monotonic()
         if now - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
             return
 
-        if (
-            self._map_object_name is None
-            or now - self._last_map_request >= MAP_REQUEST_INTERVAL.total_seconds()
-        ):
-            try:
-                object_name, robot_time = await self.hass.async_add_executor_job(
-                    request_map, self.client
-                )
-                self._last_map_request = now
-                self.last_map_request = robot_time
-                if object_name:
-                    self._map_object_name = object_name
-                if robot_time is not None and self.data is not None:
-                    data = dict(self.data)
-                    data["map_robot_time"] = robot_time
-                    self.async_set_updated_data(data)
-            except Exception as err:  # noqa: BLE001
-                self.logger.debug("Live map request failed: %s", err)
-
         try:
             await self.async_refresh_map(
-                object_name=self._map_object_name,
                 persist_cache=False,
+                request_fresh_frame=True,
+                skip_if_busy=True,
             )
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast map refresh failed: %s", err)
@@ -250,7 +298,6 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def async_start_map_regeneration(self) -> None:
         """Start the robot's built-in fast-mapping mode to recreate a deleted map."""
         self._map_object_name = None
-        self._last_map_request = 0.0
         self._movement_session_active = False
         self._movement_trail_recording_active = False
         await self.hass.async_add_executor_job(
@@ -315,6 +362,17 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
             previous_status = self._last_status_seen
             self._last_status_seen = next_status if isinstance(next_status, int) else previous_status
 
+            map_status = next_status if isinstance(next_status, int) else (self.data or {}).get("status")
+            map_charging = charging if isinstance(charging, int) else (self.data or {}).get("charging_state")
+            map_operating_mode = fresh.get("operating_mode", (self.data or {}).get("operating_mode"))
+            map_active, fast_mapping = self._map_tracking_state(
+                map_status, map_charging, map_operating_mode
+            )
+            previous_map_active = self._map_tracking_active
+            previous_fast_mapping = self._map_fast_mapping_active
+            self._map_tracking_active = map_active
+            self._map_fast_mapping_active = fast_mapping
+
             if next_status == 5:
                 # Returning to the dock is part of the task lifecycle, but it is
                 # never part of the cleaning trail.
@@ -352,6 +410,15 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 **fresh,
                 **self._movement_state(),
             })
+
+            if (
+                map_active != previous_map_active
+                or fast_mapping != previous_fast_mapping
+            ):
+                self._schedule_map_refresh(
+                    request_fresh_frame=True,
+                    persist_cache=map_active,
+                )
         except Exception as err:  # noqa: BLE001
             self.logger.debug("Fast status refresh failed: %s", err)
 
@@ -402,10 +469,12 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._publish_movement_state()
 
     async def async_will_remove_from_hass(self) -> None:
-        for unsub in (self._map_unsub, self._fast_unsub, self._status_fast_unsub):
+        for unsub in (self._fast_unsub, self._status_fast_unsub):
             if unsub:
                 unsub()
-        self._map_unsub = None
+        if self._map_refresh_task is not None and hasattr(self._map_refresh_task, "cancel"):
+            self._map_refresh_task.cancel()
+            self._map_refresh_task = None
         self._fast_unsub = None
         self.direct_map.cloud.detach()
         await self.async_shutdown()
