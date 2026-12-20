@@ -4,6 +4,7 @@ import importlib
 import json
 import sys
 import types
+from pathlib import Path
 
 from conftest import _mod, FakeHass, XiaomiSim
 
