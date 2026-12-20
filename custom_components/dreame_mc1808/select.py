@@ -58,4 +58,4 @@ class Mc1808CleaningModeSelect(Mc1808Entity, SelectEntity):
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([Mc1808WaterSelect(coordinator), Mc1808CleaningModeSelect(coordinator)])
+    async_add_entities([Mc1808CleaningModeSelect(coordinator), Mc1808WaterSelect(coordinator)])
