@@ -210,6 +210,157 @@ def test_fast_status_refresh_updates_water_tank_independently(coordinator_module
     assert coord.data["water_box"] == 1
 
 
+def test_idle_status_does_not_schedule_map_refresh(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 2, "charging_state": 4, "operating_mode": 2}
+    scheduled = []
+    coord._schedule_map_refresh = lambda **kwargs: scheduled.append(kwargs)
+    coord.client.get_properties = lambda properties: {
+        "status": 2,
+        "charging_state": 4,
+        "operating_mode": 2,
+    }
+
+    run(coord._async_fast_status_refresh(None))
+
+    assert scheduled == []
+
+
+def test_starting_cleaning_schedules_one_map_refresh(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 2, "charging_state": 4, "operating_mode": 2}
+    scheduled = []
+    coord._schedule_map_refresh = lambda **kwargs: scheduled.append(kwargs)
+    coord.client.get_properties = lambda properties: {
+        "status": 1,
+        "charging_state": 2,
+        "operating_mode": 2,
+        "clean_area": 0,
+        "clean_time": 0,
+        "clean_status": 0,
+    }
+
+    run(coord._async_fast_status_refresh(None))
+
+    assert scheduled == [{"request_fresh_frame": True, "persist_cache": True}]
+
+
+def test_pause_schedules_a_final_map_refresh(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 1, "charging_state": 2, "operating_mode": 2}
+    coord._map_tracking_active = True
+    scheduled = []
+    coord._schedule_map_refresh = lambda **kwargs: scheduled.append(kwargs)
+    coord.client.get_properties = lambda properties: {
+        "status": 3,
+        "charging_state": 2,
+        "operating_mode": 2,
+    }
+
+    run(coord._async_fast_status_refresh(None))
+
+    assert scheduled == [{"request_fresh_frame": True, "persist_cache": False}]
+
+
+def test_returning_to_charging_schedules_a_final_map_refresh(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 5, "charging_state": 2, "operating_mode": 2}
+    coord._map_tracking_active = True
+    scheduled = []
+    coord._schedule_map_refresh = lambda **kwargs: scheduled.append(kwargs)
+    coord.client.get_properties = lambda properties: {
+        "status": 5,
+        "charging_state": 1,
+        "operating_mode": 2,
+    }
+
+    run(coord._async_fast_status_refresh(None))
+
+    assert scheduled == [{"request_fresh_frame": True, "persist_cache": False}]
+
+
+def test_cleaning_to_returning_keeps_continuous_map_tracking(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 1, "charging_state": 2, "operating_mode": 2}
+    coord._map_tracking_active = True
+    scheduled = []
+    coord._schedule_map_refresh = lambda **kwargs: scheduled.append(kwargs)
+    coord.client.get_properties = lambda properties: {
+        "status": 5,
+        "charging_state": 2,
+        "operating_mode": 2,
+    }
+
+    run(coord._async_fast_status_refresh(None))
+
+    assert scheduled == []
+
+
+def test_fast_mapping_end_schedules_a_final_map_refresh(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 2, "charging_state": 4, "operating_mode": 21}
+    coord._map_tracking_active = True
+    coord._map_fast_mapping_active = True
+    scheduled = []
+    coord._schedule_map_refresh = lambda **kwargs: scheduled.append(kwargs)
+    coord.client.get_properties = lambda properties: {
+        "status": 2,
+        "charging_state": 4,
+        "operating_mode": 2,
+    }
+
+    run(coord._async_fast_status_refresh(None))
+
+    assert scheduled == [{"request_fresh_frame": True, "persist_cache": False}]
+
+
+def test_fast_map_refresh_is_not_started_while_idle(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 2, "charging_state": 4, "operating_mode": 2}
+    called = []
+
+    async def fake_refresh(**kwargs):
+        called.append(kwargs)
+        return True
+
+    coord.async_refresh_map = fake_refresh
+    run(coord._async_fast_map_refresh(None))
+
+    assert called == []
+
+
+def test_map_refresh_skips_when_a_background_refresh_is_busy(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    run(coord._map_refresh_lock.acquire())
+
+    called = []
+
+    async def fake_direct_refresh(**kwargs):
+        called.append(kwargs)
+        return None
+
+    coord.direct_map.async_refresh = fake_direct_refresh
+    result = run(coord.async_refresh_map(skip_if_busy=True))
+
+    coord._map_refresh_lock.release()
+
+    assert result is False
+    assert called == []
+
+
+def test_no_periodic_map_polling_remains(coordinator_module):
+    assert not hasattr(coordinator_module.Mc1808Coordinator, "_async_periodic_map_refresh")
+    assert not hasattr(coordinator_module, "MAP_POLL_INTERVAL")
+
+
 def test_fast_status_refresh_updates_status_charging_and_battery(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
@@ -240,10 +391,16 @@ def test_reauth_started_once_and_error_is_not_swallowed(coordinator_module):
     assert sim.logins == 1                               # and never repeats the password login
 
 
-def test_periodic_refresh_swallows_but_still_triggers_reauth(coordinator_module):
+def test_scheduled_map_refresh_starts_reauth_on_cloud_failure(coordinator_module):
     sim = XiaomiSim("captcha")
     coord, entry = build(coordinator_module, sim)
-    run(coord._async_periodic_map_refresh(None))
+
+    async def fake_refresh(**kwargs):
+        raise ca.XiaomiCloudReauthRequired("captcha")
+
+    coord.async_refresh_map = fake_refresh
+    run(coord._async_run_scheduled_map_refresh(request_fresh_frame=False, persist_cache=True))
+
     assert entry.reauth_calls == 1
 
 
