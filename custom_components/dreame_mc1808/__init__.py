@@ -14,8 +14,8 @@ from .const import (
 from .coordinator import Mc1808Coordinator
 
 PLATFORMS = [
-    Platform.VACUUM, Platform.SENSOR, Platform.SELECT, Platform.NUMBER,
-    Platform.SWITCH, Platform.BUTTON, Platform.IMAGE, Platform.TEXT, Platform.TIME,
+    Platform.VACUUM, Platform.BUTTON, Platform.NUMBER, Platform.SELECT, Platform.SWITCH,
+    Platform.TEXT, Platform.TIME, Platform.SENSOR, Platform.IMAGE,
 ]
 
 _CLOUD_KEYS = (CONF_CLOUD_USERNAME, CONF_CLOUD_PASSWORD, CONF_CLOUD_SERVER)
@@ -77,6 +77,8 @@ def _async_remove_deprecated_entities(
     deprecated_unique_ids = {
         f"{device_uid}_voice_package_text",
         f"{device_uid}_warn_code",
+        f"{device_uid}_set_voice",
+        f"{device_uid}_clean_status",
     }
     for entity in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
         if entity.unique_id in deprecated_unique_ids:
