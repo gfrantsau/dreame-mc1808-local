@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.15]
+### Fixed
+- Persist the last valid robot position in Home Assistant storage so it remains available across map refreshes, restarts, and different clients.
+- Expose the persisted position and its timestamp on the map image entity for cross-device card rendering.
+
 ## [0.9.14]
 ### Fixed
 - Fixed the Regenerate map button icon so Home Assistant displays the explicit map-path action icon.
