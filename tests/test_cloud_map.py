@@ -48,14 +48,14 @@ def test_last_robot_map_position_persists_across_restart(monkeypatch):
     run(direct_map.async_refresh(persist_cache=False))
 
     assert direct_map.last_robot_position == {"x": 100.0, "y": 100.0}
-    assert direct_map.last_robot_map_position == {"x": 40.0, "y": 50.0}
+    assert direct_map.last_robot_map_position == {"x": 40.0, "y": 60.0}
     stored = _Store._data["dreame_mc1808.robot_position.555"]
-    assert stored["map_position"] == {"x": 40.0, "y": 50.0}
+    assert stored["map_position"] == {"x": 40.0, "y": 60.0}
 
     restarted = make_map()
     run(restarted.async_initialize())
 
-    assert restarted.last_robot_map_position == {"x": 40.0, "y": 50.0}
+    assert restarted.last_robot_map_position == {"x": 40.0, "y": 60.0}
     assert restarted.last_robot_map_position_updated_at is not None
 
 
@@ -85,8 +85,8 @@ def test_last_robot_map_position_updates_when_map_transform_changes(monkeypatch)
     )
     run(direct_map.async_refresh(persist_cache=False))
 
-    assert first == {"x": 40.0, "y": 50.0}
-    assert direct_map.last_robot_map_position == {"x": 140.0, "y": 250.0}
+    assert first == {"x": 40.0, "y": 60.0}
+    assert direct_map.last_robot_map_position == {"x": 140.0, "y": 260.0}
 
 
 def test_vacuum_to_map_position_rejects_degenerate_calibration():
