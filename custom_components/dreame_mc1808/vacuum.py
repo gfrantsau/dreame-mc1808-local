@@ -20,7 +20,6 @@ from .map import request_map, update_map
 
 
 class Mc1808Vacuum(Mc1808Entity, StateVacuumEntity):
-    _attr_name = "Vacuum"
     _attr_icon = "mdi:robot-vacuum"
     _attr_supported_features = (
         VacuumEntityFeature.STATE | VacuumEntityFeature.START | VacuumEntityFeature.PAUSE |
