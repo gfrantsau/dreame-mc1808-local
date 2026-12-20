@@ -16,11 +16,14 @@ class Mc1808WaterTankSensor(Mc1808Entity, BinarySensorEntity):
         self._attr_unique_id = f"{coordinator.device_uid}_water_tank"
 
     @property
-    def is_on(self) -> bool:
+    def is_on(self) -> bool | None:
         try:
-            return int(self.coordinator.data.get("water_box")) == 1
+            value = int(self.coordinator.data.get("water_box"))
         except (TypeError, ValueError):
-            return False
+            return None
+        if value not in (0, 1):
+            return None
+        return value == 1
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
