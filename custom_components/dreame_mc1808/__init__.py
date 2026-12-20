@@ -14,7 +14,7 @@ from .const import (
 from .coordinator import Mc1808Coordinator
 
 PLATFORMS = [
-    Platform.VACUUM, Platform.BUTTON, Platform.NUMBER, Platform.SELECT, Platform.SWITCH,
+    Platform.VACUUM, Platform.BUTTON, Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SELECT, Platform.SWITCH,
     Platform.TEXT, Platform.TIME, Platform.SENSOR, Platform.IMAGE,
 ]
 
