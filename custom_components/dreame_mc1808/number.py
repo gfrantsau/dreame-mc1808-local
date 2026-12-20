@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from homeassistant.components.number import NumberEntity, NumberMode
+from homeassistant.helpers.entity import EntityCategory
 
 from .cleaning_controls import Mc1808RoomRepeatsNumber, Mc1808ZoneRepeatsNumber
 from .const import DOMAIN, SIID_AUDIO
