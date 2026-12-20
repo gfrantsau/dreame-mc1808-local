@@ -52,10 +52,17 @@ class Mc1808MapImage(Mc1808Entity, ImageEntity):
     @property
     def extra_state_attributes(self) -> dict[str, object | None]:
         snapshot = self.coordinator.direct_map.snapshot
+        direct_map = self.coordinator.direct_map
         attrs: dict[str, object | None] = {
             "source": "direct_cloud" if snapshot else None,
             "last_map_request": getattr(self.coordinator, "last_map_request", None),
-            "map_error": self.coordinator.direct_map.last_error,
+            "map_error": direct_map.last_error,
+            "last_robot_position": direct_map.last_robot_position,
+            "last_robot_position_updated_at": (
+                direct_map.last_robot_position_updated_at.isoformat()
+                if direct_map.last_robot_position_updated_at is not None
+                else None
+            ),
         }
         if snapshot:
             coordinator_data = self.coordinator.data or {}
