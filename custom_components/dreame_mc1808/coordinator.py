@@ -63,7 +63,6 @@ REQUIRED_PROPERTIES = ("battery", "status", "fault")
 MAP_FAST_INTERVAL = timedelta(seconds=3)
 # The movement trail must be built from fresh vacuum frames, not repeated downloads
 # of the same cloud object. Keep fresh-frame requests on the live 3-second cadence.
-MAP_REQUEST_INTERVAL = MAP_FAST_INTERVAL
 CACHE_PERSIST_INTERVAL = timedelta(seconds=15)
 STATUS_FAST_INTERVAL = timedelta(seconds=3)
 MOVING_STATUSES = (1, 5)  # cleaning, returning
@@ -97,6 +96,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._last_map_fetch = 0.0
         self._map_refresh_lock = asyncio.Lock()
         self._map_refresh_task: asyncio.Task | None = None
+        self._pending_map_refresh: tuple[bool, bool] | None = None
         self._map_tracking_active = False
         self._map_fast_mapping_active = False
         self._map_object_name: str | None = None
@@ -252,20 +252,28 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
     async def _async_run_scheduled_map_refresh(
         self, *, request_fresh_frame: bool, persist_cache: bool
     ) -> None:
+        next_refresh = (request_fresh_frame, persist_cache)
         try:
-            await self.async_refresh_map(
-                persist_cache=persist_cache,
-                request_fresh_frame=request_fresh_frame,
-            )
-        except Exception as err:  # noqa: BLE001
-            self.logger.debug("Scheduled direct map refresh failed: %s", err)
+            while next_refresh is not None:
+                request_frame, should_persist = next_refresh
+                try:
+                    await self.async_refresh_map(
+                        persist_cache=should_persist,
+                        request_fresh_frame=request_frame,
+                    )
+                except Exception as err:  # noqa: BLE001
+                    self.logger.debug("Scheduled direct map refresh failed: %s", err)
+                next_refresh = self._pending_map_refresh
+                self._pending_map_refresh = None
         finally:
             self._map_refresh_task = None
 
     def _schedule_map_refresh(
         self, *, request_fresh_frame: bool, persist_cache: bool
     ) -> None:
+        refresh = (request_fresh_frame, persist_cache)
         if self._map_refresh_task is not None:
+            self._pending_map_refresh = refresh
             return
         self._map_refresh_task = self.hass.async_create_task(
             self._async_run_scheduled_map_refresh(
@@ -475,6 +483,7 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         if self._map_refresh_task is not None and hasattr(self._map_refresh_task, "cancel"):
             self._map_refresh_task.cancel()
             self._map_refresh_task = None
+        self._pending_map_refresh = None
         self._fast_unsub = None
         self.direct_map.cloud.detach()
         await self.async_shutdown()
