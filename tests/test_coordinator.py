@@ -453,11 +453,11 @@ def test_docking_starts_map_probe_grace_and_requests_position(coordinator_module
     coord.data = {"status": 5, "charging_state": 2, "operating_mode": 2}
     calls = []
 
-    async def fake_refresh_position(**kwargs):
+    async def fake_refresh(**kwargs):
         calls.append(kwargs)
-        return {"x": 1, "y": 2}
+        return True
 
-    coord.async_refresh_map_position = fake_refresh_position
+    coord.async_refresh_map = fake_refresh
     coord.client.get_properties = lambda properties: {
         "status": 6,
         "charging_state": 1,
@@ -466,7 +466,7 @@ def test_docking_starts_map_probe_grace_and_requests_position(coordinator_module
 
     run(coord._async_fast_status_refresh(None))
 
-    assert calls == [{"request_fresh_frame": True}]
+    assert calls == [{"persist_cache": False, "request_fresh_frame": True, "skip_if_busy": True}]
     assert coord._docked_map_grace_until > time.monotonic()
 
 
@@ -478,11 +478,11 @@ def test_docked_map_grace_probes_position_without_replacing_map(coordinator_modu
     coord._last_docked_map_probe = 0.0
     calls = []
 
-    async def fake_refresh_position(**kwargs):
+    async def fake_refresh(**kwargs):
         calls.append(kwargs)
-        return {"x": 3, "y": 4}
+        return True
 
-    coord.async_refresh_map_position = fake_refresh_position
+    coord.async_refresh_map = fake_refresh
 
     run(coord._async_fast_map_refresh(None))
 

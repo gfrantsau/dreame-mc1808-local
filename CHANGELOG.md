@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.31]
+### Fixed
+- Post-docking grace refreshes now replace the HA map image with the freshly requested raster while continuing to update robot coordinates.
+- Added regression coverage for full map refreshes during the 30-second Docked grace period.
+
+
 ## [0.9.30]
 ### Fixed
 - Keep requesting fresh map frames and robot coordinates for 30 seconds after the vacuum enters Docked.

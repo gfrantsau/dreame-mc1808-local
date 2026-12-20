@@ -303,9 +303,13 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 return
             self._last_docked_map_probe = now
             try:
-                await self.async_refresh_map_position(request_fresh_frame=True)
+                await self.async_refresh_map(
+                    persist_cache=False,
+                    request_fresh_frame=True,
+                    skip_if_busy=True,
+                )
             except Exception as err:  # noqa: BLE001
-                self.logger.debug("Docked map probe failed: %s", err)
+                self.logger.debug("Docked map refresh failed: %s", err)
             return
 
         if now - self._last_map_fetch < MAP_FAST_INTERVAL.total_seconds() - 1:
@@ -382,9 +386,13 @@ class Mc1808Coordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._docked_map_grace_until = now + DOCKED_MAP_GRACE.total_seconds()
                 self._last_docked_map_probe = now
                 try:
-                    await self.async_refresh_map_position(request_fresh_frame=True)
+                    await self.async_refresh_map(
+                        persist_cache=False,
+                        request_fresh_frame=True,
+                        skip_if_busy=True,
+                    )
                 except Exception as err:  # noqa: BLE001
-                    self.logger.debug("Initial docked map probe failed: %s", err)
+                    self.logger.debug("Initial docked map refresh failed: %s", err)
             elif next_status != 6:
                 self._docked_map_grace_until = 0.0
                 self._last_docked_map_probe = 0.0
