@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.21]
+### Fixed
+- Prevent the known `python-miio 0.5.12` response-decoding `UnboundLocalError` from breaking MC1808 remote-control actions.
+- Keep the exception propagation unchanged for non-remote-control actions.
+- Added regression coverage for malformed remote-control responses.
+
 ## [0.9.14]
 ### Fixed
 - Fixed the Regenerate map button icon so Home Assistant displays the explicit map-path action icon.
