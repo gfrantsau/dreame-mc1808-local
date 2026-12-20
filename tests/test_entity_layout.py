@@ -9,6 +9,7 @@ COMP = ROOT / "custom_components" / "dreame_mc1808"
 def test_control_entities_are_exposed_on_the_existing_platforms():
     button = (COMP / "button.py").read_text()
     number = (COMP / "number.py").read_text()
+    cleaning_controls = (COMP / "cleaning_controls.py").read_text()
     text = (COMP / "text.py").read_text()
 
     for name in ("Mc1808CleanRoomsButton", "Mc1808CleanZoneButton", "RegenerateMapButton", "RequestMapButton"):
@@ -38,7 +39,7 @@ def test_expected_entity_categories_are_present():
 
     assert sensor.count("EntityCategory.DIAGNOSTIC") >= 1
     assert "EntityCategory.CONFIG" in select
-    assert "EntityCategory.CONFIG" in number
+    assert "EntityCategory.CONFIG" in cleaning_controls
     assert "EntityCategory.CONFIG" in text
     assert "EntityCategory.CONFIG" in switch
     assert "EntityCategory.CONFIG" in button
