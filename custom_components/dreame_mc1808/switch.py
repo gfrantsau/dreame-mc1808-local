@@ -54,4 +54,4 @@ class Mc1808SaveMapSwitch(Mc1808Entity, SwitchEntity):
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
     coordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([Mc1808DndSwitch(coordinator), Mc1808SaveMapSwitch(coordinator)])
+    async_add_entities([Mc1808SaveMapSwitch(coordinator), Mc1808DndSwitch(coordinator)])
