@@ -189,6 +189,27 @@ def test_fast_status_refresh_interval_is_three_seconds(coordinator_module):
     assert coordinator_module.STATUS_FAST_INTERVAL.total_seconds() == 3
 
 
+def test_fast_status_refresh_updates_water_tank_independently(coordinator_module):
+    sim = XiaomiSim("ok")
+    coord, _ = build(coordinator_module, sim)
+    coord.data = {"status": 2, "water_box": 0}
+
+    requested = {}
+
+    def fake_get_properties(properties):
+        requested.update(properties)
+        return {
+            "status": 2,
+            "water_box": 1,
+        }
+
+    coord.client.get_properties = fake_get_properties
+    run(coord._async_fast_status_refresh(None))
+
+    assert requested["water_box"] == (18, 9)
+    assert coord.data["water_box"] == 1
+
+
 def test_fast_status_refresh_updates_status_charging_and_battery(coordinator_module):
     sim = XiaomiSim("ok")
     coord, _ = build(coordinator_module, sim)
