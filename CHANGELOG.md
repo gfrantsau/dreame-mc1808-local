@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.28]
+### Removed
+- Removed the unused canonical movement trail and movement-trail session from the integration, including persistent cache storage, lifecycle tracking, and map-image attributes.
+- Xiaomi raster-path remains the sole map trail representation.
+
+
 ## [0.9.27]
 ### Fixed
 - Stop replacing the stable map when the vacuum reaches the dock; the automatic post-docking raster refresh is removed.
