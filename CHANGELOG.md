@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.27]
+### Fixed
+- Stop replacing the stable map when the vacuum reaches the dock; the automatic post-docking raster refresh is removed.
+- The last stable map remains visible through the docked transition and can still be updated by an explicit map refresh or the next cleaning session.
+- Added regression coverage to ensure docking does not trigger a final map refresh.
+
+
 ## [0.9.26]
 ### Fixed
 - Continue updating only the robot position while returning to the dock, without replacing the stable raster map with intermediate frames.
