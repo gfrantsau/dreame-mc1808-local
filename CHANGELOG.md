@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.9.32]
+### Fixed
+- Use config-entry-scoped device-registry lookups on supported Home Assistant versions while preserving compatibility with older supported releases.
+- Added regression coverage for the scoped lookup and legacy fallback.
+
 ## [0.9.31]
 ### Fixed
 - Post-docking grace refreshes now replace the HA map image with the freshly requested raster while continuing to update robot coordinates.

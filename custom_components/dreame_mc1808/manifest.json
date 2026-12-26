@@ -1,7 +1,9 @@
 {
   "domain": "dreame_mc1808",
   "name": "Dreame MC1808 Local",
-  "codeowners": ["@gfrantsau"],
+  "codeowners": [
+    "@gfrantsau"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/gfrantsau/dreame-mc1808-local",
   "integration_type": "device",
@@ -13,5 +15,5 @@
     "vacuum-map-parser-base==0.1.5",
     "vacuum-map-parser-dreame==0.1.3"
   ],
-  "version": "0.9.31"
+  "version": "0.9.32"
 }

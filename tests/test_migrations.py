@@ -132,3 +132,37 @@ def test_registry_is_rekeyed_from_ip_to_did():
     assert entities[1].unique_id == "555_battery"
     assert device.identifiers == {("dreame_mc1808", "555")}
     assert entry.unique_id == "dreame.vacuum.mc1808:555"
+
+
+class _DRScoped:
+    """Device registry exposing the config-entry-scoped Home Assistant API."""
+
+    def __init__(self, device):
+        self.device = device
+        self.calls = []
+
+    def async_get_device_by_identifier(self, identifier, config_entry_id):
+        self.calls.append((identifier, config_entry_id))
+        return self.device if self.device and identifier in self.device.identifiers else None
+
+    def async_update_device(self, device_id, new_identifiers):
+        self.device.identifiers = new_identifiers
+
+
+def test_registry_migration_uses_config_entry_scoped_device_lookup():
+    pkg = _load_pkg()
+    entities = [_Ent("vacuum.bot", "vacuum", "1.2.3.4_vacuum")]
+    device = _Dev({("dreame_mc1808", "1.2.3.4")})
+    dev_reg = _DRScoped(device)
+    entry = types.SimpleNamespace(entry_id="entry-123", unique_id="dreame.vacuum.mc1808:1.2.3.4")
+    hass = types.SimpleNamespace(er=_ER(entities), dr=dev_reg, config_entries=_CE())
+
+    pkg._async_migrate_registry(hass, entry, "1.2.3.4", "555")
+
+    assert dev_reg.calls == [
+        (("dreame_mc1808", "1.2.3.4"), "entry-123"),
+        (("dreame_mc1808", "555"), "entry-123"),
+    ]
+    assert device.identifiers == {("dreame_mc1808", "555")}
+    assert entry.unique_id == "dreame.vacuum.mc1808:555"
+

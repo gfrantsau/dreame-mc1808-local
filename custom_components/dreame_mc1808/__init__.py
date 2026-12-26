@@ -60,8 +60,16 @@ def _async_migrate_registry(hass: HomeAssistant, entry: ConfigEntry, old_base: s
             ent_reg.async_update_entity(entity.entity_id, new_unique_id=new_uid)
 
     dev_reg = dr.async_get(hass)
-    device = dev_reg.async_get_device(identifiers={(DOMAIN, old_base)})
-    if device is not None and dev_reg.async_get_device(identifiers={(DOMAIN, new_base)}) is None:
+    get_device_by_identifier = getattr(dev_reg, "async_get_device_by_identifier", None)
+    if get_device_by_identifier is not None:
+        # Home Assistant 2026.8+: identifiers are unique only within a config entry.
+        device = get_device_by_identifier((DOMAIN, old_base), entry.entry_id)
+        new_device = get_device_by_identifier((DOMAIN, new_base), entry.entry_id)
+    else:
+        # Keep compatibility with the integration's Home Assistant 2024.12 minimum.
+        device = dev_reg.async_get_device(identifiers={(DOMAIN, old_base)})
+        new_device = dev_reg.async_get_device(identifiers={(DOMAIN, new_base)})
+    if device is not None and new_device is None:
         dev_reg.async_update_device(device.id, new_identifiers={(DOMAIN, new_base)})
 
     if entry.unique_id == f"{MODEL}:{old_base}":
